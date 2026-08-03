@@ -1,0 +1,20 @@
+{
+  "prometheus_url": "http://100.110.87.91:9090",
+  "framebuffer": "/dev/fb0",
+  "button_gpio": 5,
+  "hold_seconds": 3.0,
+  "frame_interval_seconds": 0.5,
+  "prometheus_refresh_seconds": 10,
+  "warning_db": "/var/lib/rackpanel/warnings.sqlite3",
+  "terminal_file": "/var/log/rackpanel-terminal.log",
+  "thresholds": {
+    "temp_warning": 70,
+    "temp_critical": 80,
+    "cpu_warning": 90,
+    "cpu_critical": 98,
+    "ram_warning": 90,
+    "ram_critical": 97,
+    "disk_warning": 85,
+    "disk_critical": 95
+  }
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Loki ST7735 Rack Panel
+After=local-fs.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/rackpanel
+ExecStartPre=/bin/sh -c 'i=0; while [ ! -e /dev/fb0 ]; do i=$((i+1)); [ "$i" -ge 100 ] && exit 1; sleep 0.1; done'
+ExecStart=/usr/bin/python3 /opt/rackpanel/rackpanel.py --config /opt/rackpanel/config.json
+Restart=always
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

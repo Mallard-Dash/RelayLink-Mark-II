@@ -1,0 +1,16 @@
+[Unit]
+Description=Loki ST7735 Rack Panel
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/rackpanel
+ExecStart=/usr/bin/python3 /opt/rackpanel/rackpanel.py --config /opt/rackpanel/config.json
+Restart=always
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
