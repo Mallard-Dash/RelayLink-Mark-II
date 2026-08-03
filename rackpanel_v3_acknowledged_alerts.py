@@ -170,9 +170,43 @@ class WarningStore:
 class Framebuffer:
     def __init__(self, path: str) -> None:
         self.path = path
-        self.handle = open(path, "wb", buffering=0)
+        self.handle = open(path, "r+b", buffering=0)
+        self.row_bytes = WIDTH * 2
+        self.stride = self.row_bytes
+
+        framebuffer_name = Path(path).name
+        stride_path = (
+            Path("/sys/class/graphics") / framebuffer_name / "stride"
+        )
+        try:
+            detected_stride = int(stride_path.read_text().strip())
+            if detected_stride < self.row_bytes:
+                raise RuntimeError(
+                    f"{path} stride is {detected_stride}, expected at least "
+                    f"{self.row_bytes} bytes"
+                )
+            self.stride = detected_stride
+        except FileNotFoundError:
+            pass
+        except ValueError as exc:
+            raise RuntimeError(
+                f"Invalid framebuffer stride in {stride_path}"
+            ) from exc
+
+        # fbcon may share the panel framebuffer with the application. Its
+        # blinking cursor otherwise draws an underscore over our frames.
+        cursor_blink = Path("/sys/class/graphics/fbcon/cursor_blink")
+        try:
+            cursor_blink.write_text("0")
+        except OSError:
+            pass
 
     def show(self, image: Image.Image) -> None:
+        if image.size != (WIDTH, HEIGHT):
+            raise ValueError(
+                f"Expected a {WIDTH}x{HEIGHT} frame, got "
+                f"{image.width}x{image.height}"
+            )
         rgb = image.convert("RGB")
         pixels = array(
             "H",
@@ -185,8 +219,30 @@ class Framebuffer:
         )
         if sys.byteorder != "little":
             pixels.byteswap()
+
+        pixel_data = memoryview(pixels).cast("B")
+        if self.stride == self.row_bytes:
+            data = pixel_data
+        else:
+            padded = bytearray(self.stride * HEIGHT)
+            for row in range(HEIGHT):
+                source_start = row * self.row_bytes
+                target_start = row * self.stride
+                padded[target_start : target_start + self.row_bytes] = (
+                    pixel_data[source_start : source_start + self.row_bytes]
+                )
+            data = memoryview(padded)
+
         self.handle.seek(0)
-        self.handle.write(pixels.tobytes())
+        written = 0
+        while written < len(data):
+            count = self.handle.write(data[written:])
+            if count is None or count <= 0:
+                raise OSError(
+                    f"Short framebuffer write after {written} of "
+                    f"{len(data)} bytes"
+                )
+            written += count
 
     def close(self) -> None:
         self.handle.close()
@@ -224,7 +280,6 @@ class RackPanel:
         self.ack_message_until = 0.0
         if not preview:
             self._setup_leds()
-            self._boot_animation()
             self._setup_button()
 
     def _load_fonts(self) -> dict[str, ImageFont.FreeTypeFont | ImageFont.ImageFont]:
@@ -418,38 +473,90 @@ class RackPanel:
             self._all_leds(False)
             time.sleep(off_time)
 
-    def _boot_animation(self) -> None:
+    @staticmethod
+    def _smootherstep(progress: float) -> float:
+        progress = max(0.0, min(1.0, progress))
+        return progress * progress * progress * (
+            progress * (progress * 6.0 - 15.0) + 10.0
+        )
+
+    def _boot_led_progress(self, progress: float, reverse: bool = False) -> None:
+        roles = ("power", "io", "link", "warn")
+        lit = min(len(roles), max(0, math.ceil(progress * len(roles))))
+        for index, role in enumerate(roles):
+            enabled = index < lit
+            self._set_led_pair(role, not enabled if reverse else enabled)
+
+    def _transition(
+        self,
+        start: Image.Image,
+        end: Image.Image,
+        duration: float,
+        fps: float,
+        *,
+        led_reverse: bool = False,
+    ) -> None:
+        assert self.fb is not None
+        if duration <= 0.0:
+            self.fb.show(end)
+            return
+
+        frames = max(1, round(duration * fps))
+        started = time.monotonic()
+        for frame in range(1, frames + 1):
+            target_time = started + frame * duration / frames
+            remaining = target_time - time.monotonic()
+            if remaining > 0.0:
+                time.sleep(remaining)
+            progress = frame / frames
+            alpha = self._smootherstep(progress)
+            self.fb.show(Image.blend(start, end, alpha))
+            self._boot_led_progress(progress, reverse=led_reverse)
+
+    def _boot_animation(self, dashboard: Image.Image) -> None:
         if self.fb is None:
             return
         logo_path = Path(self.config.get("boot_logo", ""))
         if not logo_path.is_file():
-            self.fb.show(Image.new("RGB", (WIDTH, HEIGHT), "black"))
+            self.fb.show(dashboard)
             return
         try:
-            logo = Image.open(logo_path).convert("RGB")
+            # Blank first, before decoding the large source asset, so no
+            # console content remains visible during image preparation.
+            black = Image.new("RGB", (WIDTH, HEIGHT), "black")
+            self.fb.show(black)
+            self._all_leds(False)
+            with Image.open(logo_path) as source:
+                logo = ImageOps.exif_transpose(source).convert("RGB")
             logo = ImageOps.fit(
                 logo, (WIDTH, HEIGHT), method=Image.Resampling.LANCZOS
             )
-            black = Image.new("RGB", (WIDTH, HEIGHT), "black")
-            steps = max(1, int(self.config.get("boot_fade_steps", 24)))
-            delay = max(0.01, float(self.config.get("boot_frame_delay", 0.045)))
+            fps = max(10.0, float(self.config.get("boot_fps", 30.0)))
+            fade_in = max(
+                0.0,
+                float(self.config.get("boot_fade_in_seconds", 0.7)),
+            )
             hold = max(0.0, float(self.config.get("boot_hold_seconds", 0.4)))
+            fade_out = max(
+                0.0,
+                float(self.config.get("boot_fade_out_seconds", 0.65)),
+            )
 
-            self.fb.show(black)
-            time.sleep(0.08)
-            for step in range(steps + 1):
-                # Smoothstep gives a softer OS-like fade than a linear ramp.
-                progress = step / steps
-                alpha = progress * progress * (3.0 - 2.0 * progress)
-                self.fb.show(Image.blend(black, logo, alpha))
-                time.sleep(delay)
-
-            self._blink_leds(flashes=1)
-            self.fb.show(logo)
-            time.sleep(hold)
+            self._transition(black, logo, fade_in, fps)
+            if hold > 0.0:
+                time.sleep(hold)
+            self._transition(
+                logo,
+                dashboard,
+                fade_out,
+                fps,
+                led_reverse=True,
+            )
+            self._all_leds(False)
         except Exception as exc:
             self._all_leds(False)
             print(f"Boot animation failed: {exc}", flush=True)
+            self.fb.show(dashboard)
 
     def _button_held(self) -> None:
         self.long_hold = True
@@ -985,27 +1092,35 @@ class RackPanel:
             self.stop_event.wait(1.0)
 
     def run(self) -> None:
-        workers = [
-            threading.Thread(
-                target=self._remote_worker,
-                name="rackpanel-prometheus",
-                daemon=True,
-            ),
-            threading.Thread(
-                target=self._tailscale_worker,
-                name="rackpanel-tailscale",
-                daemon=True,
-            ),
-            threading.Thread(
-                target=self._io_worker,
-                name="rackpanel-disk-io",
-                daemon=True,
-            ),
-        ]
-        for worker in workers:
-            worker.start()
-
+        workers: list[threading.Thread] = []
         try:
+            # Prepare the first real frame before the logo so the hand-off is
+            # a cross-fade rather than a flash to black or an empty screen.
+            local = self.local_stats()
+            self.update_warnings(local)
+            first_frame = self.render(local)
+            self._boot_animation(first_frame)
+
+            workers = [
+                threading.Thread(
+                    target=self._remote_worker,
+                    name="rackpanel-prometheus",
+                    daemon=True,
+                ),
+                threading.Thread(
+                    target=self._tailscale_worker,
+                    name="rackpanel-tailscale",
+                    daemon=True,
+                ),
+                threading.Thread(
+                    target=self._io_worker,
+                    name="rackpanel-disk-io",
+                    daemon=True,
+                ),
+            ]
+            for worker in workers:
+                worker.start()
+
             # Render immediately from local data; networking starts in background.
             while True:
                 local = self.local_stats()

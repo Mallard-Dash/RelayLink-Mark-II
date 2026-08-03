@@ -1,16 +1,21 @@
 [Unit]
 Description=Loki ST7735 Rack Panel
-After=network-online.target tailscaled.service
-Wants=network-online.target
+After=local-fs.target
 
 [Service]
 Type=simple
 User=root
 WorkingDirectory=/opt/rackpanel
+ExecStartPre=/bin/sh -c 'while [ ! -e /dev/fb0 ]; do sleep 0.1; done'
+ExecStartPre=/bin/sh -c 'if [ -w /sys/class/graphics/fbcon/cursor_blink ]; then printf 0 > /sys/class/graphics/fbcon/cursor_blink; fi'
 ExecStart=/usr/bin/python3 /opt/rackpanel/rackpanel.py --config /opt/rackpanel/config.json
+TimeoutStartSec=15
 Restart=always
 RestartSec=2
 Environment=PYTHONUNBUFFERED=1
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
