@@ -17,13 +17,46 @@ Samma kommando fungerar både på en ny Pi och vid senare uppdateringar:
 Skriptet installerar alltid den aktuella v3-källan från denna checkout till
 **/opt/rackpanel/rackpanel.py**, slår ihop befintliga lokala inställningar med
 nya standardvärden, installerar boot-logo och systemd-tjänst samt aktiverar och
-startar autostart. Den installerade programfilens SHA-256 verifieras mot
-källfilen innan tjänsten startas.
+startar autostart. De installerade programfilerna verifieras med SHA-256 mot
+källfilerna innan tjänsten startas.
 
 Befintliga filer säkerhetskopieras under **/opt/rackpanel/backups**. Om
 installationen misslyckas återställs föregående version automatiskt. De äldre
 installationsskripten delegerar till samma one-start-skript och kan därför inte
 längre råka installera den gamla v1- eller v2-koden.
+
+## Kontrollapplikation på datorn
+
+Installera först den uppdaterade Pi-delen med **one_start_fix.sh** på Raspberry
+Pi:n. Kontroll-API:t binds enbart till **127.0.0.1:8765** på Pi:n och kan
+därför inte nås direkt från LAN eller Tailscale.
+
+Starta sedan datorappen från den här checkouten:
+
+    ./start_relaylink_control.sh
+
+Appen öppnas på **http://127.0.0.1:8877** i webbläsaren. Första gången anges
+ett SSH-mål, exempelvis **pi@relaylink.local** eller en Tailscale-adress.
+SSH-nyckeln måste fungera utan interaktiv lösenordsfråga:
+
+    ssh pi@relaylink.local
+
+Appen hämtar kontrolltoken inne i SSH-sessionen och skapar automatiskt en
+localhost-tunnel. Token lagras inte i datorappens konfigurationsfil.
+
+Funktioner:
+
+- CPU, RAM, disk, temperatur och upptid.
+- Internet-, Tailscale- och Prometheus-status.
+- Aktuell skärmsida och fjärrstyrt sidbyte.
+- Aktiva och okvitterade varningar samt kvittering.
+- Livevisning av POWER, I/O, LINK och WARN.
+- Individuellt test av samtliga åtta fysiska LED:ar.
+- Sekvenstest av alla lampor.
+- Systemcheck av framebuffer, GPIO, nätverk, temperatur, disk och databas.
+
+Datorappens inställningar sparas med rättighet 0600 under
+**~/.config/relaylink-control/config.json**.
 
 ## Start och skärm
 

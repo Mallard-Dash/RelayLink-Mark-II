@@ -12,6 +12,12 @@
     "link": [16, 20],
     "warn": [21, 26]
   },
+  "control_api": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 8765,
+    "token": ""
+  },
   "button_gpio": 5,
   "hold_seconds": 3.0,
   "frame_interval_seconds": 0.5,

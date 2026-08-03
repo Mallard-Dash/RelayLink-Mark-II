@@ -3,12 +3,14 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_SOURCE="$SCRIPT_DIR/rackpanel_v3_acknowledged_alerts.py"
+API_SOURCE="$SCRIPT_DIR/relaylink_api.py"
 DEFAULT_CONFIG="$SCRIPT_DIR/loki-rackpanel/config.json"
 LOGO_SOURCE="$SCRIPT_DIR/loki-rackpanel/BootLogo.png"
 SERVICE_SOURCE="$SCRIPT_DIR/loki-rackpanel/rackpanel.service"
 
 INSTALL_DIR="/opt/rackpanel"
 APP="$INSTALL_DIR/rackpanel.py"
+API_MODULE="$INSTALL_DIR/relaylink_api.py"
 CONFIG="$INSTALL_DIR/config.json"
 LOGO="$INSTALL_DIR/BootLogo.png"
 SERVICE="/etc/systemd/system/rackpanel.service"
@@ -20,7 +22,7 @@ if [[ "$#" -ne 0 ]]; then
   exit 2
 fi
 
-for required in "$APP_SOURCE" "$DEFAULT_CONFIG" "$LOGO_SOURCE" "$SERVICE_SOURCE"; do
+for required in "$APP_SOURCE" "$API_SOURCE" "$DEFAULT_CONFIG" "$LOGO_SOURCE" "$SERVICE_SOURCE"; do
   if [[ ! -f "$required" ]]; then
     echo "Missing required project file: $required" >&2
     exit 1
@@ -71,6 +73,7 @@ on_error() {
   if [[ "$DEPLOYMENT_STARTED" -eq 1 && -n "$BACKUP_DIR" ]]; then
     echo "Restoring the previous installation..." >&2
     restore_if_present "$BACKUP_DIR/rackpanel.py" "$APP" 0755
+    restore_if_present "$BACKUP_DIR/relaylink_api.py" "$API_MODULE" 0644
     restore_if_present "$BACKUP_DIR/config.json" "$CONFIG" 0644
     restore_if_present "$BACKUP_DIR/BootLogo.png" "$LOGO" 0644
     restore_if_present "$BACKUP_DIR/rackpanel.service" "$SERVICE" 0644
@@ -94,15 +97,17 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 echo "==> Validating the current project version..."
-python3 - "$APP_SOURCE" <<'PY'
+python3 - "$APP_SOURCE" "$API_SOURCE" <<'PY'
 import sys
 from pathlib import Path
 
-source = Path(sys.argv[1])
-compile(source.read_text(), str(source), 'exec')
+for argument in sys.argv[1:]:
+    source = Path(argument)
+    compile(source.read_text(), str(source), 'exec')
 PY
 python3 -m json.tool "$DEFAULT_CONFIG" >/dev/null
 APP_HASH="$(sha256sum "$APP_SOURCE" | awk '{print $1}')"
+API_HASH="$(sha256sum "$API_SOURCE" | awk '{print $1}')"
 
 if ! python3 -c 'from PIL import Image; import psutil; from gpiozero import Button, LED' >/dev/null 2>&1; then
   echo "==> Installing Raspberry Pi runtime packages..."
@@ -120,6 +125,7 @@ echo "==> Preparing merged configuration..."
 run_root install -d -m 0755 "$INSTALL_DIR" "$STATE_DIR"
 run_root python3 - "$DEFAULT_CONFIG" "$CONFIG" > "$MERGED_CONFIG" <<'PY'
 import json
+import secrets
 import sys
 from pathlib import Path
 
@@ -143,6 +149,12 @@ def merge(base, override):
 
 config = merge(defaults, installed)
 config['boot_logo'] = '/opt/rackpanel/BootLogo.png'
+control_api = config.setdefault('control_api', {})
+control_api.setdefault('enabled', True)
+control_api['host'] = '127.0.0.1'
+control_api['port'] = 8765
+if not str(control_api.get('token', '')).strip():
+    control_api['token'] = secrets.token_urlsafe(32)
 print(json.dumps(config, indent=2))
 PY
 python3 -m json.tool "$MERGED_CONFIG" >/dev/null
@@ -160,6 +172,7 @@ backup_if_present() {
 }
 
 backup_if_present "$APP" rackpanel.py
+backup_if_present "$API_MODULE" relaylink_api.py
 backup_if_present "$CONFIG" config.json
 backup_if_present "$LOGO" BootLogo.png
 backup_if_present "$SERVICE" rackpanel.service
@@ -172,9 +185,11 @@ DEPLOYMENT_STARTED=1
 echo "==> Installing the latest rackpanel source from this checkout..."
 run_root systemctl stop rackpanel.service || true
 run_root install -m 0755 "$APP_SOURCE" "$APP"
+run_root install -m 0644 "$API_SOURCE" "$API_MODULE"
 INSTALLED_HASH="$(run_root sha256sum "$APP" | awk '{print $1}')"
-if [[ "$INSTALLED_HASH" != "$APP_HASH" ]]; then
-  echo "Installed application hash does not match the current source." >&2
+INSTALLED_API_HASH="$(run_root sha256sum "$API_MODULE" | awk '{print $1}')"
+if [[ "$INSTALLED_HASH" != "$APP_HASH" || "$INSTALLED_API_HASH" != "$API_HASH" ]]; then
+  echo "Installed application files do not match the current source." >&2
   false
 fi
 run_root install -m 0644 "$MERGED_CONFIG" "$CONFIG"
@@ -184,7 +199,7 @@ run_root touch "$TERMINAL_LOG"
 run_root chmod 0644 "$TERMINAL_LOG"
 
 echo "==> Enabling autostart and starting rackpanel..."
-run_root python3 -m py_compile "$APP"
+run_root python3 -m py_compile "$APP" "$API_MODULE"
 run_root python3 -m json.tool "$CONFIG" >/dev/null
 run_root systemctl daemon-reload
 run_root systemctl enable rackpanel.service
@@ -216,4 +231,5 @@ echo
 echo "Rackpanel is installed and running."
 echo "Source SHA-256: $APP_HASH"
 echo "Backup: $BACKUP_DIR"
+echo "Control API: localhost only; use the RelayLink desktop app over SSH."
 run_root systemctl status rackpanel.service --no-pager -l

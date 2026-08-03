@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RelayLink Mark II</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><span>RL</span><b>II</b></div>
+        <div>
+          <strong>RelayLink</strong>
+          <small>MARK II CONTROL</small>
+        </div>
+      </div>
+
+      <nav aria-label="Huvudmeny">
+        <a class="nav-link active" href="#overview"><span>◫</span>Översikt</a>
+        <a class="nav-link" href="#hardware"><span>◉</span>Kontrollampor</a>
+        <a class="nav-link" href="#diagnostics"><span>✓</span>Systemcheck</a>
+      </nav>
+
+      <div class="device-identity">
+        <span class="eyebrow">ANSLUTEN ENHET</span>
+        <strong id="sidebar-hostname">Inte konfigurerad</strong>
+        <span id="sidebar-target">SSH-tunnel saknas</span>
+      </div>
+
+      <button class="secondary full-width" id="open-settings" type="button">
+        Anslutningsinställningar
+      </button>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">RASPBERRY PI HARDWARE CONSOLE</span>
+          <h1>Systemöversikt</h1>
+        </div>
+        <div class="connection-pill offline" id="connection-pill">
+          <span class="status-dot"></span>
+          <span id="connection-label">Frånkopplad</span>
+        </div>
+      </header>
+
+      <div class="notice hidden" id="notice" role="status"></div>
+
+      <section id="overview" class="section">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">LIVE TELEMETRI</span>
+            <h2>Raspberry Pi</h2>
+          </div>
+          <span class="last-update" id="last-update">Ingen data ännu</span>
+        </div>
+
+        <div class="metrics-grid">
+          <article class="meter-card">
+            <div class="meter" id="cpu-meter"><div><strong id="cpu-value">--</strong><span>%</span></div></div>
+            <div><span class="metric-label">PROCESSOR</span><small>Aktuell belastning</small></div>
+          </article>
+          <article class="meter-card">
+            <div class="meter" id="ram-meter"><div><strong id="ram-value">--</strong><span>%</span></div></div>
+            <div><span class="metric-label">MINNE</span><small>Använt RAM</small></div>
+          </article>
+          <article class="meter-card">
+            <div class="meter" id="disk-meter"><div><strong id="disk-value">--</strong><span>%</span></div></div>
+            <div><span class="metric-label">SYSTEMDISK</span><small>Använt utrymme</small></div>
+          </article>
+          <article class="meter-card">
+            <div class="meter cyan" id="temp-meter"><div><strong id="temp-value">--</strong><span>°C</span></div></div>
+            <div><span class="metric-label">TEMPERATUR</span><small>CPU-sensor</small></div>
+          </article>
+        </div>
+
+        <div class="overview-grid">
+          <article class="panel network-panel">
+            <div class="panel-header">
+              <div>
+                <span class="eyebrow">UPPKOPPLING</span>
+                <h3>Nätverksstatus</h3>
+              </div>
+            </div>
+            <div class="status-rows">
+              <div class="status-row">
+                <div class="service-icon">WWW</div>
+                <div><strong>Internet</strong><small id="internet-detail">Ej kontrollerat</small></div>
+                <span class="state-badge neutral" id="internet-state">VÄNTAR</span>
+              </div>
+              <div class="status-row">
+                <div class="service-icon">TS</div>
+                <div><strong>Tailscale</strong><small id="tailscale-detail">Ej kontrollerat</small></div>
+                <span class="state-badge neutral" id="tailscale-state">VÄNTAR</span>
+              </div>
+              <div class="status-row">
+                <div class="service-icon">PM</div>
+                <div><strong>Prometheus</strong><small id="prometheus-detail">Ej kontrollerat</small></div>
+                <span class="state-badge neutral" id="prometheus-state">VÄNTAR</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel device-panel">
+            <div class="panel-header">
+              <div>
+                <span class="eyebrow">ENHETSINFO</span>
+                <h3 id="device-hostname">RelayLink Mark II</h3>
+              </div>
+            </div>
+            <dl class="device-facts">
+              <div><dt>Upptid</dt><dd id="device-uptime">--</dd></div>
+              <div><dt>Aktiv sida</dt><dd id="device-page">--</dd></div>
+              <div><dt>Aktiva varningar</dt><dd id="warning-count">--</dd></div>
+              <div><dt>Okvitterade</dt><dd id="unacked-count">--</dd></div>
+            </dl>
+            <div class="page-controls" aria-label="Byt panelsida">
+              <button data-page="OVERVIEW" type="button">Översikt</button>
+              <button data-page="LOCAL" type="button">Lokalt</button>
+              <button data-page="NETWORK" type="button">Nätverk</button>
+              <button data-page="WARNINGS" type="button">Varningar</button>
+            </div>
+            <button class="warning-action" id="acknowledge" type="button">
+              Kvittera aktiva varningar
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <section id="hardware" class="section">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">FYSISK DIAGNOSTIK</span>
+            <h2>Kontrollampor</h2>
+          </div>
+          <button class="primary" id="test-all-leds" type="button">Testa alla i följd</button>
+        </div>
+
+        <div class="test-banner hidden" id="test-banner">
+          <span class="spinner"></span>
+          <div><strong>Hårdvarutest pågår</strong><small id="test-label"></small></div>
+        </div>
+
+        <div class="led-grid">
+          <article class="led-card" data-role-card="power">
+            <div class="led-card-title"><span>POWER</span><small>Systemström</small></div>
+            <div class="lamp-pair">
+              <div class="lamp-unit"><span class="lamp power" id="led-power-0"></span><b>LED 1</b><button data-led-role="power" data-led-channel="0">Testa</button></div>
+              <div class="lamp-unit"><span class="lamp power" id="led-power-1"></span><b>LED 2</b><button data-led-role="power" data-led-channel="1">Testa</button></div>
+            </div>
+          </article>
+          <article class="led-card" data-role-card="io">
+            <div class="led-card-title"><span>I/O</span><small>Diskaktivitet</small></div>
+            <div class="lamp-pair">
+              <div class="lamp-unit"><span class="lamp io" id="led-io-0"></span><b>LED 1</b><button data-led-role="io" data-led-channel="0">Testa</button></div>
+              <div class="lamp-unit"><span class="lamp io" id="led-io-1"></span><b>LED 2</b><button data-led-role="io" data-led-channel="1">Testa</button></div>
+            </div>
+          </article>
+          <article class="led-card" data-role-card="link">
+            <div class="led-card-title"><span>LINK</span><small>Nätverkslänk</small></div>
+            <div class="lamp-pair">
+              <div class="lamp-unit"><span class="lamp link" id="led-link-0"></span><b>LED 1</b><button data-led-role="link" data-led-channel="0">Testa</button></div>
+              <div class="lamp-unit"><span class="lamp link" id="led-link-1"></span><b>LED 2</b><button data-led-role="link" data-led-channel="1">Testa</button></div>
+            </div>
+          </article>
+          <article class="led-card" data-role-card="warn">
+            <div class="led-card-title"><span>WARN</span><small>Systemvarning</small></div>
+            <div class="lamp-pair">
+              <div class="lamp-unit"><span class="lamp warn" id="led-warn-0"></span><b>LED 1</b><button data-led-role="warn" data-led-channel="0">Testa</button></div>
+              <div class="lamp-unit"><span class="lamp warn" id="led-warn-1"></span><b>LED 2</b><button data-led-role="warn" data-led-channel="1">Testa</button></div>
+            </div>
+          </article>
+        </div>
+        <p class="hardware-note">Under testet pausas den normala lampstyrningen. Testlampan släcks och normal drift återställs automatiskt.</p>
+      </section>
+
+      <section id="diagnostics" class="section">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">SYSTEMCHECK</span>
+            <h2>Diagnostik</h2>
+          </div>
+          <button class="primary" id="run-checks" type="button">Kör alla checkar</button>
+        </div>
+        <div class="check-summary">
+          <div><strong id="checks-ok">0</strong><span>Godkända</span></div>
+          <div><strong id="checks-warning">0</strong><span>Varningar</span></div>
+          <div><strong id="checks-error">0</strong><span>Fel</span></div>
+        </div>
+        <div class="checks-list" id="checks-list">
+          <div class="empty-state">Anslut till RelayLink för att köra systemcheckar.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="settings-dialog">
+    <form id="settings-form">
+      <div class="dialog-header">
+        <div><span class="eyebrow">SÄKER SSH-TUNNEL</span><h2>Anslut RelayLink</h2></div>
+        <button class="icon-button" id="close-settings" type="button" aria-label="Stäng">×</button>
+      </div>
+      <p>API:t ligger endast på Pi:ns localhost. Appen öppnar automatiskt en SSH-tunnel och använder din befintliga SSH-nyckel.</p>
+      <label>SSH-mål
+        <input id="ssh-target" name="ssh_target" placeholder="pi@relaylink.local" required>
+      </label>
+      <div class="form-row">
+        <label>SSH-port
+          <input id="ssh-port" name="ssh_port" type="number" min="1" max="65535" value="22" required>
+        </label>
+        <label>Privat nyckel, valfritt
+          <input id="identity-file" name="identity_file" placeholder="~/.ssh/id_ed25519">
+        </label>
+      </div>
+      <div class="dialog-help">
+        SSH-nyckeln måste fungera utan interaktiv lösenordsfråga. Testa först med <code>ssh pi@relaylink.local</code> i en terminal.
+      </div>
+      <div class="dialog-actions">
+        <span id="settings-error"></span>
+        <button class="primary" id="save-settings" type="submit">Spara och anslut</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast hidden" id="toast" role="alert"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

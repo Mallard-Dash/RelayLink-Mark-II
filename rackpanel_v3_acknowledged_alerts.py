@@ -28,6 +28,11 @@ except Exception:
     Button = None
     LED = None
 
+try:
+    from relaylink_api import ControlAPI
+except ImportError:
+    ControlAPI = None
+
 
 WIDTH = 128
 HEIGHT = 160
@@ -278,6 +283,8 @@ class RackPanel:
         self.tailscale_connected = False
         self.tailscale_checked = False
         self.ack_message_until = 0.0
+        self.hardware_test_active = False
+        self.control_api = None
         if not preview:
             self._setup_leds()
             self._setup_button()
@@ -372,6 +379,8 @@ class RackPanel:
 
     def _runtime_leds(self) -> None:
         """Drive the four paired front-panel indicators."""
+        if self.hardware_test_active:
+            return
         now = time.monotonic()
 
         # POWER: fixed light for as long as the application is alive.
@@ -447,6 +456,9 @@ class RackPanel:
             return
 
         while not self.stop_event.is_set():
+            if self.hardware_test_active:
+                self.stop_event.wait(0.08)
+                continue
             current = psutil.disk_io_counters()
             active = False
 
@@ -1101,6 +1113,18 @@ class RackPanel:
             first_frame = self.render(local)
             self._boot_animation(first_frame)
 
+            api_config = self.config.get("control_api") or {}
+            if bool(api_config.get("enabled", False)):
+                if ControlAPI is None:
+                    print("Control API module is unavailable", flush=True)
+                else:
+                    try:
+                        self.control_api = ControlAPI(self, self.config)
+                        self.control_api.start()
+                    except Exception as exc:
+                        self.control_api = None
+                        print(f"Control API failed to start: {exc}", flush=True)
+
             workers = [
                 threading.Thread(
                     target=self._remote_worker,
@@ -1132,6 +1156,8 @@ class RackPanel:
                 time.sleep(float(self.config["frame_interval_seconds"]))
         finally:
             self.stop_event.set()
+            if self.control_api is not None:
+                self.control_api.close()
             for worker in workers:
                 worker.join(timeout=2.0)
             self._all_leds(False)
