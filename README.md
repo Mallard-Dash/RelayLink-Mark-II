@@ -1,106 +1,202 @@
 # RelayLink Mark II
 
-RelayLink is a lightweight Raspberry Pi rack controller built around a native 128×160 display. It renders system status, rack telemetry, warnings, LED diagnostics, a number converter, and a real PTY-backed local terminal without X11 or Wayland.
+**A compact Raspberry Pi rack controller with a native TFT interface, hardware controls, telemetry, alerts, and a local terminal.**
 
-## Features
+RelayLink Mark II turns a Raspberry Pi 4 into a self-contained rack status panel. It drives a 128×160 SPI TFT without X11 or Wayland, mirrors the interface to HDMI when available, reads a rotary encoder, controls six status LEDs, and collects local and Prometheus-backed system data.
 
-- One logical 128×160 frame shared by the SPI TFT and optional HDMI mirror.
-- Exclusive TFT ownership with fbcon/getty cleanup and duplicate-writer detection.
-- HDMI hotplug, nearest-neighbor scaling, preserved aspect ratio, and black borders.
-- Real local shell with ANSI rendering and USB keyboard input.
-- `CTRL+SHIFT+L` enters terminal mode from any page; a short rotary press exits it.
-- Raspberry Pi, network, Prometheus node, warning, fan, power, and storage monitoring.
-- Six non-blocking status LEDs plus a dedicated hardware-test page.
-- Decimal `i32` to binary and hexadecimal conversion on the `CONVERTER` page.
-- Localhost-only control API and an optional desktop control application over SSH.
+> [!IMPORTANT]
+> RelayLink takes exclusive ownership of the configured framebuffer and tty1. Read the [installation notes](#installation) before installing it on a Pi that also runs a desktop or local console.
 
-## Repository layout
+## Highlights
 
-- `relaylink_panel.py` — application entry point, pages, monitoring, and input state.
-- `relaylink_display.py` — single-frame TFT and HDMI output pipeline.
-- `relaylink_terminal.py` — PTY shell and Linux evdev keyboard handling.
-- `relaylink_core.py` — warnings and LED controller.
-- `relaylink_control_api.py` — authenticated localhost device API.
-- `relaylink-control/` — optional browser-based desktop controller.
-- `system/` — systemd unit, display takeover, system setup, and udev rule.
-- `config.example.json` — public defaults without machine-specific credentials.
-- `tests/` — unit and architecture tests.
+| Area | What RelayLink provides |
+| --- | --- |
+| Display | One 128×160 logical frame shared by the SPI TFT and an optional HDMI mirror |
+| Monitoring | Raspberry Pi health, storage, networking, rack nodes, warnings, fan status, and power state |
+| Hardware UI | Rotary navigation, six non-blocking status LEDs, and a built-in lamp-test page |
+| Terminal | A real PTY-backed local shell with ANSI rendering and USB-keyboard input |
+| Converter | Signed 32-bit decimal input with binary and hexadecimal output |
+| Remote control | A localhost-only API and an optional browser controller connected through SSH |
+| Reliability | Exclusive display locking, automatic service restart, warning persistence, and installer rollback |
+
+The on-device pages are `OVERVIEW`, `RASPBERRY PI`, `RACK NODES`, `NETWORK`, `WARNINGS`, `CONVERTER`, and `LED TEST`.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    GPIO[Encoder and LEDs] --> APP[RelayLink service]
+    HOST[Pi sensors and OS] --> APP
+    PROM[Prometheus] --> APP
+    KEYBOARD[USB keyboard] --> APP
+    APP --> TFT[128 x 160 TFT]
+    APP --> HDMI[Optional HDMI mirror]
+    APP --> API[Local control API]
+    DESKTOP[Desktop controller] -->|SSH tunnel| API
+```
+
+## Requirements
+
+- Raspberry Pi 4 with a 40-pin GPIO header.
+- A 128×160 SPI TFT exposed as a Linux framebuffer.
+- Raspberry Pi OS or another Debian-based, systemd-enabled distribution.
+- The hardware listed in the [GPIO map](#gpio-map).
+- A USB keyboard only if the local terminal or converter input is required.
+- Prometheus only if remote rack-node telemetry is required.
+
+The installer obtains the required Debian packages: Pillow, psutil, gpiozero, evdev, pyte, and the DejaVu fonts.
+
+## GPIO map
+
+Pin numbering in the application uses **BCM GPIO numbers**. The tables also include physical header pins so that the wiring can be checked directly against the Raspberry Pi 4 header.
+
+> [!WARNING]
+> Raspberry Pi GPIO uses 3.3 V logic and is not 5 V tolerant. Power down the Pi before changing wiring. Every status LED requires a 220–330 Ω series resistor.
+
+### TFT display — SPI
+
+| Physical pin | BCM / rail | TFT connection |
+| ---: | --- | --- |
+| 1 | 3.3 V | VCC |
+| 6 | GND | GND |
+| 12 | GPIO18 | BL / backlight |
+| 18 | GPIO24 | RESET |
+| 19 | GPIO10 / MOSI | SDA / MOSI |
+| 22 | GPIO25 | DC / A0 |
+| 23 | GPIO11 / SCLK | SCL / SCK |
+| 24 | GPIO8 / CE0 | CS |
+
+### Rotary encoder
+
+| Physical pin | BCM / rail | Encoder connection |
+| ---: | --- | --- |
+| 11 | GPIO17 | CLK |
+| 13 | GPIO27 | DT |
+| 15 | GPIO22 | SW |
+| 17 | 3.3 V | `+` |
+| 14 | GND | GND |
+
+### Status LEDs
+
+| Physical pin | BCM | Indicator |
+| ---: | ---: | --- |
+| 37 | GPIO26 | Power |
+| 29 | GPIO5 | I/O activity |
+| 31 | GPIO6 | Link / network |
+| 32 | GPIO12 | Fan status |
+| 33 | GPIO13 | Warning |
+| 36 | GPIO16 | Temperature |
+
+The fan-status LED is only an indicator; it does not power or switch the fan motor.
+
+### Piezo and fan power
+
+| Physical pin | BCM / rail | Connection | Software status |
+| ---: | --- | --- | --- |
+| 35 | GPIO19 | Piezo `+` | Reserved; not currently driven |
+| 39 | GND | Piezo `-` | Reserved; not currently driven |
+| 4 | 5 V | Fan `+` | Direct power; not GPIO-controlled |
+| 9 | GND | Fan `-` | Direct power; not GPIO-controlled |
+
+GPIO19 is suitable for the passive piezo shown in the hardware plan. Use a transistor driver for a louder buzzer or any sounder that exceeds GPIO current limits.
 
 ## Installation
 
-Run on the Raspberry Pi:
+Run the installer from this checkout on the Raspberry Pi:
 
 ```bash
 ./install.sh
 sudo reboot
 ```
 
-The installer:
+The installer validates the source, installs runtime dependencies, creates an unprivileged `relaylink` account, and deploys the application to `/opt/rackpanel`. It also:
 
-1. Installs the application in `/opt/rackpanel`.
-2. Creates the unprivileged `relaylink` service account.
-3. Merges existing local settings with `config.example.json`.
-4. Generates a random control API token if none exists.
-5. Disables competing tty1/fbcon and desktop display ownership.
-6. Creates a timestamped backup and prints a rollback command.
+- merges existing local settings with [`config.example.json`](config.example.json);
+- generates a random control API token when one is not already configured;
+- disables competing tty1, fbcon, and desktop display ownership;
+- installs and enables `rackpanel.service`; and
+- creates a timestamped backup and prints a rollback command.
 
-The installed `/opt/rackpanel/config.json` is local state and must never be committed. See [SECURITY.md](SECURITY.md) for the repository's secret-handling policy.
+Existing local configuration is preserved during upgrades. The live `/opt/rackpanel/config.json` contains machine-specific state and must not be committed.
 
-## Hardware mapping (BCM)
+Check the service after reboot:
 
-The existing SPI display wiring remains unchanged: MOSI 10, SCLK 11, CS 8, DC 25, RESET 24, and optional backlight 18.
-
-| Function | GPIO |
-| --- | ---: |
-| Encoder CLK | 17 |
-| Encoder DT | 27 |
-| Encoder SW | 22 |
-| Power LED | 26 |
-| I/O LED | 5 |
-| Link LED | 6 |
-| Fan LED | 12 |
-| Warning LED | 13 |
-| Temperature LED | 16 |
+```bash
+sudo systemctl status rackpanel --no-pager
+sudo journalctl -u rackpanel -b --no-pager
+```
 
 ## Controls
 
-- Rotate: move between pages with wrap-around.
-- Short press: activate the selected LED test; in terminal mode, exit immediately.
-- Hold for at least three seconds: acknowledge active warnings in RelayLink mode.
-- `CTRL+SHIFT+L`: open terminal mode from any RelayLink page.
-- `CONVERTER`: type a decimal `i32`, press Enter, and use Backspace to edit.
+| Input | Action |
+| --- | --- |
+| Rotate encoder | Move between pages with wrap-around |
+| Short press | Activate the selected LED test; exit terminal mode immediately |
+| Hold for 3 seconds | Acknowledge active warnings in RelayLink mode |
+| `Ctrl` + `Shift` + `L` | Open terminal mode from any RelayLink page |
+| Type on `CONVERTER` | Enter a decimal `i32`; use Enter to convert and Backspace to edit |
 
-Negative converter values use 32-bit two's-complement binary and hexadecimal formatting, matching Rust's signed integer formatting.
+Negative converter values use 32-bit two's-complement output, matching Rust signed-integer binary and hexadecimal formatting.
 
 ## Configuration
 
-Copy values from `config.example.json` into the installed configuration only when customization is required. In particular, set `prometheus_url`, expected rack nodes, framebuffer selection, and any optional fan tachometer GPIO for the target device.
+Public defaults live in [`config.example.json`](config.example.json). Edit the installed configuration when the target device needs different Prometheus settings, rack nodes, framebuffer selection, thresholds, network interfaces, or an optional fan tachometer input:
+
+```bash
+sudoedit /opt/rackpanel/config.json
+sudo systemctl restart rackpanel.service
+```
 
 Node states are `online`, `offline`, `maintenance`, `disabled`, or `monitor`. Only nodes explicitly expected to be online produce unreachable alerts.
 
-## Desktop control application
+The configured TFT framebuffer must report 128×160 pixels at 16, 24, or 32 bits per pixel. HDMI and keyboard support are optional; the TFT remains the primary display.
+
+## Desktop controller
+
+Start the optional controller on a desktop or laptop:
 
 ```bash
 ./relaylink-control/start.sh
 ```
 
-Open `http://127.0.0.1:8877`. The controller stores its settings under the user's XDG configuration directory with mode `0600`, opens an SSH tunnel, and never exposes the device API beyond localhost.
+Then open <http://127.0.0.1:8877>. The controller stores its settings in the user XDG configuration directory with mode `0600` and reaches the Pi API through an SSH tunnel. The device API remains bound to localhost.
 
-## Diagnostics
+## Troubleshooting
 
 ```bash
-sudo systemctl status rackpanel --no-pager
+# Service logs
 sudo journalctl -u rackpanel -b --no-pager
+
+# Framebuffer geometry
 cat /sys/class/graphics/fb0/virtual_size
 cat /sys/class/graphics/fb0/bits_per_pixel
 cat /sys/class/graphics/fb0/stride
+
+# Competing console or framebuffer owners
 cat /sys/class/vtconsole/vtcon*/bind
 sudo fuser -v /dev/fb0
 ```
 
-The configured TFT framebuffer must be 128×160 at 16, 24, or 32 bits per pixel. HDMI and keyboard support are optional; the TFT remains the primary display.
+If the service repeatedly restarts, begin with the journal. A wrong framebuffer path or geometry, a GPIO conflict, or another process holding the TFT are the most useful first checks.
 
-## Testing
+## Project structure
+
+```text
+relaylink_panel.py          Main application, pages, monitoring, and input state
+relaylink_display.py        TFT ownership and optional HDMI mirroring
+relaylink_terminal.py       PTY shell and evdev keyboard input
+relaylink_core.py           Warning model and LED controller
+relaylink_control_api.py    Authenticated localhost device API
+relaylink-control/          Optional browser-based desktop controller
+system/                     systemd unit, display takeover, setup, and udev rule
+config.example.json         Safe public configuration defaults
+install.sh                  Validating installer with backup and rollback
+tests/                      Unit, configuration, and architecture tests
+```
+
+## Development and testing
+
+The unit tests use standard `unittest` discovery:
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -108,3 +204,9 @@ bash -n install.sh
 sh -n system/relaylink-display-takeover.sh
 sh -n system/relaylink-system-setup.sh
 ```
+
+## Security
+
+Do not commit `config.json`, tokens, credentials, generated state, logs, or private deployment data. The control API is intentionally restricted to `127.0.0.1`; use the supplied SSH-tunnel workflow for remote access instead of exposing its port directly.
+
+See [`SECURITY.md`](SECURITY.md) for reporting guidance and the repository secret-handling policy.
