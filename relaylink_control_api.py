@@ -126,8 +126,7 @@ class ControlAPI:
                     elif path == "/api/v1/page":
                         self.send_json(200, api.set_page(payload))
                     elif path == "/api/v1/acknowledge":
-                        api.panel.warnings.acknowledge_all()
-                        api.panel.ack_message_until = time.monotonic() + 1.7
+                        api.panel.acknowledge_warnings()
                         self.send_json(200, {"ok": True})
                     elif path == "/api/v1/checks/run":
                         self.send_json(200, api.system_checks())

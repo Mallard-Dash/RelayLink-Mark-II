@@ -6,6 +6,7 @@ import argparse
 import json
 import math
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -29,6 +30,7 @@ except Exception:
 
 from relaylink_display import DisplayController, FramebufferSink
 from relaylink_terminal import KeyboardInput, PTYTerminal
+from relaylink_sound import SoundController
 
 from relaylink_core import (
     LED_ROLES,
@@ -145,6 +147,7 @@ class RackPanel:
         self.last_prometheus_error = ""
         self.last_remote_update = 0.0
         self.stop_event = threading.Event()
+        self.sound_ready = False
         self.previous_net = psutil.net_io_counters()
         self.previous_net_time = time.monotonic()
         self.net_rx_rate = 0.0
@@ -180,9 +183,11 @@ class RackPanel:
         self.leds: list[Any] = []
         self.led_pairs: dict[str, list[Any]] = {role: [] for role in LED_ROLES}
         self.led_controller = LEDController({}, config.get("blink_rates", {}))
+        self.sound = SoundController()
         self.control_api = None
         if not preview:
             self._setup_leds()
+            self._setup_sound()
             self._setup_encoder()
             self._setup_fan_monitor()
             self.keyboard = KeyboardInput(
@@ -321,6 +326,20 @@ class RackPanel:
                 print(f"LED {role} GPIO{pin} unavailable: {exc}", flush=True)
         self.led_controller = LEDController(outputs, self.config.get("blink_rates", {}))
 
+    def _setup_sound(self) -> None:
+        if not bool(self.config.get("sound_enabled", True)):
+            print("SOUND: Disabled by configuration", flush=True)
+            return
+        pin = self.config.get("piezo_gpio")
+        if pin is None:
+            print("SOUND: Piezo GPIO not configured", flush=True)
+            return
+        try:
+            self.sound = SoundController.for_gpio(int(pin))
+            print(f"SOUND: Piezo GPIO{pin} ready", flush=True)
+        except Exception as exc:
+            print(f"SOUND: Piezo GPIO{pin} unavailable: {exc}", flush=True)
+
     def _setup_fan_monitor(self) -> None:
         pin = self.config.get("fan_tach_gpio")
         if pin is None or DigitalInputDevice is None:
@@ -400,12 +419,16 @@ class RackPanel:
             else:
                 self.led_test_selection = next_item
 
+    def acknowledge_warnings(self) -> None:
+        self.warnings.acknowledge_all()
+        self.sound.sound_warning_stop()
+        self.ack_message_until = time.monotonic() + 1.7
+
     def _encoder_held(self) -> None:
         if self.terminal_mode:
             return
         self.long_hold = True
-        self.warnings.acknowledge_all()
-        self.ack_message_until = time.monotonic() + 1.7
+        self.acknowledge_warnings()
 
     def _encoder_released(self) -> None:
         if self.terminal_mode:
@@ -439,7 +462,7 @@ class RackPanel:
 
     def _runtime_leds(self) -> None:
         patterns = warning_led_patterns(
-            self.warnings.active(include_acknowledged=True),
+            self.warnings.active(include_acknowledged=False),
             internet_online=self.internet_online,
             io_active=time.monotonic() < self.io_active_until,
             fan_monitored=self.fan_monitored,
@@ -474,6 +497,49 @@ class RackPanel:
                     self.io_active_until = time.monotonic() + hold
             previous = current
             self.stop_event.wait(interval)
+
+    @staticmethod
+    def _usb_device_ids(root: Path | None = None) -> set[str] | None:
+        base = root or Path("/sys/bus/usb/devices")
+        try:
+            entries = list(base.iterdir())
+        except OSError:
+            return None
+        devices: set[str] = set()
+        for entry in entries:
+            try:
+                vendor = (entry / "idVendor").read_text().strip()
+                product = (entry / "idProduct").read_text().strip()
+            except OSError:
+                continue
+            try:
+                serial = (entry / "serial").read_text().strip()
+            except OSError:
+                serial = ""
+            devices.add(f"{entry.name}:{vendor}:{product}:{serial}")
+        return devices
+
+    def _usb_worker(self) -> None:
+        if not bool(self.config.get("usb_sound_enabled", True)):
+            return
+        if self.stop_event.wait(max(0.0, float(self.config.get("usb_settle_seconds", 2.0)))):
+            return
+        known = self._usb_device_ids()
+        interval = max(0.1, float(self.config.get("usb_poll_seconds", 0.5)))
+        while not self.stop_event.wait(interval):
+            current = self._usb_device_ids()
+            if current is None:
+                continue
+            if known is None:
+                known = current
+                continue
+            removed = known - current
+            added = current - known
+            known = current
+            if removed:
+                self.sound.sound_usb_out()
+            if added:
+                self.sound.sound_usb_in()
 
     def _internet_probe(self) -> tuple[bool, float | None]:
         timeout = float(self.config.get("network_timeout_seconds", 2.0))
@@ -788,6 +854,14 @@ class RackPanel:
                     {"warn": LedPattern.BLINK, "link": LedPattern.BLINK, "io": LedPattern.BLINK},
                 ))
         self.warnings.sync(warnings)
+        if self.sound_ready:
+            self._sync_warning_sound()
+
+    def _sync_warning_sound(self) -> None:
+        if self.warnings.active(include_acknowledged=False):
+            self.sound.sound_warning_start()
+        else:
+            self.sound.sound_warning_stop()
 
     @staticmethod
     def fmt_uptime(seconds: float | None) -> str:
@@ -1065,11 +1139,31 @@ class RackPanel:
             self.fb.show(black)
             fps = max(10.0, float(self.config.get("boot_fps", 30)))
             self._transition(black, logo, float(self.config.get("boot_fade_in_seconds", 0.7)), fps)
-            self.stop_event.wait(float(self.config.get("boot_hold_seconds", 0.4)))
+            self.sound.sound_startup()
+            self.stop_event.wait(float(self.config.get("boot_hold_seconds", 1.4)))
             self._transition(logo, dashboard, float(self.config.get("boot_fade_out_seconds", 0.65)), fps)
         except Exception as exc:
             print(f"Boot animation failed: {exc}", flush=True)
             self.fb.show(dashboard)
+
+    @staticmethod
+    def _system_is_stopping() -> bool:
+        if Path("/run/systemd/shutdown/scheduled").exists():
+            return True
+        try:
+            result = subprocess.run(
+                ["systemctl", "is-system-running"],
+                capture_output=True,
+                text=True,
+                timeout=0.5,
+                check=False,
+            )
+            return result.stdout.strip() == "stopping"
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+
+    def request_stop(self) -> None:
+        self.stop_event.set()
 
     def run(self) -> None:
         workers: list[threading.Thread] = []
@@ -1081,6 +1175,7 @@ class RackPanel:
             workers = [
                 threading.Thread(target=self._led_worker, name="relaylink-led", daemon=True),
                 threading.Thread(target=self._io_worker, name="relaylink-io", daemon=True),
+                threading.Thread(target=self._usb_worker, name="relaylink-usb", daemon=True),
                 threading.Thread(target=self._fan_worker, name="relaylink-fan", daemon=True),
                 threading.Thread(target=self._network_worker, name="relaylink-network", daemon=True),
                 threading.Thread(target=self._tailscale_worker, name="relaylink-tailscale", daemon=True),
@@ -1092,6 +1187,8 @@ class RackPanel:
             self.last_local = local
             self.update_warnings(local)
             self._boot_animation(self.render(local))
+            self.sound_ready = True
+            self._sync_warning_sound()
             print("DISPLAY: RelayLink mode", flush=True)
             if self.keyboard is not None:
                 self.keyboard.start()
@@ -1127,6 +1224,11 @@ class RackPanel:
                 remaining = target_interval - (time.monotonic() - started)
                 self.stop_event.wait(max(0.01, remaining))
         finally:
+            rebooting = self._system_is_stopping()
+            self.sound_ready = False
+            self.sound.sound_warning_stop()
+            if rebooting:
+                self.sound.sound_reboot()
             self.stop_event.set()
             if self.keyboard is not None:
                 self.keyboard.close()
@@ -1139,6 +1241,9 @@ class RackPanel:
                 self.control_api.close()
             for worker in workers:
                 worker.join(timeout=2.0)
+            if rebooting:
+                self.sound.wait_idle(timeout=1.2)
+            self.sound.close()
             self.led_controller.all_off()
             if self.fan_sensor is not None:
                 self.fan_sensor.close()
@@ -1178,6 +1283,12 @@ def main() -> None:
         finally:
             panel.warnings.close()
     else:
+        def stop_handler(signum: int, _frame: Any) -> None:
+            print(f"SYSTEM: Signal {signum}, stopping RelayLink", flush=True)
+            panel.request_stop()
+
+        signal.signal(signal.SIGTERM, stop_handler)
+        signal.signal(signal.SIGINT, stop_handler)
         panel.run()
 
 

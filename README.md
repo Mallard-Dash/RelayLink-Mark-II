@@ -9,7 +9,7 @@
   A RelayDynamics product.
 </p>
 
-RelayLink Mark II turns a Raspberry Pi 4 into a self-contained rack status panel. It drives a 128×160 SPI TFT without X11 or Wayland, mirrors the interface to HDMI when available, reads a rotary encoder, controls six status LEDs, and collects local and Prometheus-backed system data.
+RelayLink Mark II turns a Raspberry Pi 4 into a self-contained rack status panel. It drives a 128×160 SPI TFT without X11 or Wayland, mirrors the interface to HDMI when available, reads a rotary encoder, controls six status LEDs and a passive piezo, and collects local and Prometheus-backed system data.
 
 > [!IMPORTANT]
 > RelayLink takes exclusive ownership of the configured framebuffer and tty1. Read the [installation notes](#installation) before installing it on a Pi that also runs a desktop or local console.
@@ -20,7 +20,7 @@ RelayLink Mark II turns a Raspberry Pi 4 into a self-contained rack status panel
 | --- | --- |
 | Display | One 128×160 logical frame shared by the SPI TFT and an optional HDMI mirror |
 | Monitoring | Raspberry Pi health, storage, networking, rack nodes, warnings, fan status, and power state |
-| Hardware UI | Rotary navigation, six non-blocking status LEDs, and a built-in lamp-test page |
+| Hardware UI | Rotary navigation, six non-blocking status LEDs, a passive-piezo sound identity, and a lamp-test page |
 | Terminal | A real PTY-backed local shell with ANSI rendering and USB-keyboard input |
 | Converter | Signed 32-bit decimal input with binary and hexadecimal output |
 | Remote control | A localhost-only API and an optional browser controller connected through SSH |
@@ -32,7 +32,7 @@ The on-device pages are `OVERVIEW`, `RASPBERRY PI`, `RACK NODES`, `NETWORK`, `WA
 
 ```mermaid
 flowchart LR
-    GPIO[Encoder and LEDs] --> APP[RelayLink service]
+    GPIO[Encoder, LEDs, and piezo] --> APP[RelayLink service]
     HOST[Pi sensors and OS] --> APP
     PROM[Prometheus] --> APP
     KEYBOARD[USB keyboard] --> APP
@@ -100,12 +100,12 @@ The fan-status LED is only an indicator; it does not power or switch the fan mot
 
 | Physical pin | BCM / rail | Connection | Software status |
 | ---: | --- | --- | --- |
-| 35 | GPIO19 | Piezo `+` | Reserved; not currently driven |
-| 39 | GND | Piezo `-` | Reserved; not currently driven |
+| 35 | GPIO19 | Piezo `+` | PWM tone output |
+| 39 | GND | Piezo `-` | Ground return |
 | 4 | 5 V | Fan `+` | Direct power; not GPIO-controlled |
 | 9 | GND | Fan `-` | Direct power; not GPIO-controlled |
 
-GPIO19 is suitable for the passive piezo shown in the hardware plan. Use a transistor driver for a louder buzzer or any sounder that exceeds GPIO current limits.
+RelayLink drives the passive piezo on GPIO19 with non-blocking PWM. Use a transistor driver for a louder buzzer or any sounder that exceeds GPIO current limits.
 
 ## Installation
 
@@ -145,9 +145,25 @@ sudo journalctl -u rackpanel -b --no-pager
 
 Negative converter values use 32-bit two's-complement output, matching Rust signed-integer binary and hexadecimal formatting.
 
+## Acoustic feedback
+
+All sounds are short, mechanical tone sequences played by a dedicated worker. Display refreshes, monitoring, rotary input, and status LEDs continue while audio is active.
+
+| Event | Acoustic character | Behaviour |
+| --- | --- | --- |
+| Startup | `DO ... tik ... DING-tik` | Plays while the extended startup splash remains visible |
+| Warning | Alternating 740/520 Hz attention pattern | Repeats until the fault clears or is acknowledged |
+| USB connected | `tik-tik-tonk` | Plays once when a physical USB device appears |
+| USB disconnected | `tonk-tik-tik` | Plays once when a physical USB device disappears |
+| Reboot | `dit-DOO ... tik-TIK` | Plays during an actual systemd shutdown/reboot cycle |
+
+Acknowledging warnings, either with a three-second encoder hold or the desktop controller, immediately silences the warning sound and clears the WARN indicator. The underlying active fault remains visible as acknowledged and can re-arm after the configured repeat interval.
+
+Frequencies and timings are centralized in `relaylink_sound.py`. Repeating two-tone patterns are reserved for warnings so future sounds remain consistent with the RelayLink acoustic language.
+
 ## Configuration
 
-Public defaults live in [`config.example.json`](config.example.json). Edit the installed configuration when the target device needs different Prometheus settings, rack nodes, framebuffer selection, thresholds, network interfaces, or an optional fan tachometer input:
+Public defaults live in [`config.example.json`](config.example.json). Edit the installed configuration when the target device needs different Prometheus settings, rack nodes, framebuffer selection, thresholds, network interfaces, sound enablement, USB event polling, or an optional fan tachometer input:
 
 ```bash
 sudoedit /opt/rackpanel/config.json
@@ -184,7 +200,7 @@ cat /sys/class/vtconsole/vtcon*/bind
 sudo fuser -v /dev/fb0
 ```
 
-If the service repeatedly restarts, begin with the journal. A wrong framebuffer path or geometry, a GPIO conflict, or another process holding the TFT are the most useful first checks.
+If the service repeatedly restarts, begin with the journal. A wrong framebuffer path or geometry, a GPIO conflict, or another process holding the TFT are the most useful first checks. For piezo issues, look for `SOUND:` messages and confirm physical pin 35 maps to BCM19.
 
 ## Project structure
 
@@ -192,6 +208,7 @@ If the service repeatedly restarts, begin with the journal. A wrong framebuffer 
 relaylink_panel.py          Main application, pages, monitoring, and input state
 relaylink_display.py        TFT ownership and optional HDMI mirroring
 relaylink_terminal.py       PTY shell and evdev keyboard input
+relaylink_sound.py          Non-blocking piezo sequences and playback worker
 relaylink_core.py           Warning model and LED controller
 relaylink_control_api.py    Authenticated localhost device API
 relaylink-control/          Optional browser-based desktop controller

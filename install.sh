@@ -7,6 +7,7 @@ CONTROL_API_SOURCE="$SCRIPT_DIR/relaylink_control_api.py"
 CORE_SOURCE="$SCRIPT_DIR/relaylink_core.py"
 DISPLAY_SOURCE="$SCRIPT_DIR/relaylink_display.py"
 TERMINAL_SOURCE="$SCRIPT_DIR/relaylink_terminal.py"
+SOUND_SOURCE="$SCRIPT_DIR/relaylink_sound.py"
 TAKEOVER_SOURCE="$SCRIPT_DIR/system/relaylink-display-takeover.sh"
 UDEV_SOURCE="$SCRIPT_DIR/system/90-relaylink-input.rules"
 SYSTEM_SETUP_SOURCE="$SCRIPT_DIR/system/relaylink-system-setup.sh"
@@ -19,6 +20,7 @@ CONTROL_API_MODULE="$INSTALL_DIR/relaylink_control_api.py"
 CORE_MODULE="$INSTALL_DIR/relaylink_core.py"
 DISPLAY_MODULE="$INSTALL_DIR/relaylink_display.py"
 TERMINAL_MODULE="$INSTALL_DIR/relaylink_terminal.py"
+SOUND_MODULE="$INSTALL_DIR/relaylink_sound.py"
 TAKEOVER_SCRIPT="$INSTALL_DIR/relaylink-display-takeover.sh"
 SYSTEM_SETUP_SCRIPT="$INSTALL_DIR/relaylink-system-setup.sh"
 UDEV_RULE="/etc/udev/rules.d/90-relaylink-input.rules"
@@ -31,7 +33,7 @@ if [[ "$#" -ne 0 ]]; then
   exit 2
 fi
 
-for required in "$APP_SOURCE" "$CONTROL_API_SOURCE" "$CORE_SOURCE" "$DISPLAY_SOURCE" "$TERMINAL_SOURCE" "$TAKEOVER_SOURCE" "$UDEV_SOURCE" "$SYSTEM_SETUP_SOURCE" "$DEFAULT_CONFIG" "$SERVICE_SOURCE"; do
+for required in "$APP_SOURCE" "$CONTROL_API_SOURCE" "$CORE_SOURCE" "$DISPLAY_SOURCE" "$TERMINAL_SOURCE" "$SOUND_SOURCE" "$TAKEOVER_SOURCE" "$UDEV_SOURCE" "$SYSTEM_SETUP_SOURCE" "$DEFAULT_CONFIG" "$SERVICE_SOURCE"; do
   if [[ ! -f "$required" ]]; then
     echo "Missing required project file: $required" >&2
     exit 1
@@ -86,6 +88,7 @@ on_error() {
     restore_if_present "$BACKUP_DIR/relaylink_core.py" "$CORE_MODULE" 0644
     restore_if_present "$BACKUP_DIR/relaylink_display.py" "$DISPLAY_MODULE" 0644
     restore_if_present "$BACKUP_DIR/relaylink_terminal.py" "$TERMINAL_MODULE" 0644
+    restore_if_present "$BACKUP_DIR/relaylink_sound.py" "$SOUND_MODULE" 0644
     restore_if_present "$BACKUP_DIR/relaylink-display-takeover.sh" "$TAKEOVER_SCRIPT" 0755
     restore_if_present "$BACKUP_DIR/relaylink-system-setup.sh" "$SYSTEM_SETUP_SCRIPT" 0755
     restore_if_present "$BACKUP_DIR/90-relaylink-input.rules" "$UDEV_RULE" 0644
@@ -112,7 +115,7 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 echo "==> Validating the current project version..."
-python3 - "$APP_SOURCE" "$CONTROL_API_SOURCE" "$CORE_SOURCE" "$DISPLAY_SOURCE" "$TERMINAL_SOURCE" <<'PY'
+python3 - "$APP_SOURCE" "$CONTROL_API_SOURCE" "$CORE_SOURCE" "$DISPLAY_SOURCE" "$TERMINAL_SOURCE" "$SOUND_SOURCE" <<'PY'
 import sys
 from pathlib import Path
 
@@ -128,10 +131,11 @@ CONTROL_API_HASH="$(sha256sum "$CONTROL_API_SOURCE" | awk '{print $1}')"
 CORE_HASH="$(sha256sum "$CORE_SOURCE" | awk '{print $1}')"
 DISPLAY_HASH="$(sha256sum "$DISPLAY_SOURCE" | awk '{print $1}')"
 TERMINAL_HASH="$(sha256sum "$TERMINAL_SOURCE" | awk '{print $1}')"
+SOUND_HASH="$(sha256sum "$SOUND_SOURCE" | awk '{print $1}')"
 SYSTEM_SETUP_HASH="$(sha256sum "$SYSTEM_SETUP_SOURCE")"
 SYSTEM_SETUP_HASH="${SYSTEM_SETUP_HASH%% *}"
 
-if ! python3 -c 'from PIL import Image; import psutil, pyte, evdev; from gpiozero import Button, DigitalInputDevice, LED, RotaryEncoder' >/dev/null 2>&1; then
+if ! python3 -c 'from PIL import Image; import psutil, pyte, evdev; from gpiozero import Button, DigitalInputDevice, LED, RotaryEncoder, TonalBuzzer' >/dev/null 2>&1; then
   echo "==> Installing Raspberry Pi runtime packages..."
   run_root apt-get update
   run_root apt-get install -y \
@@ -175,6 +179,7 @@ def merge(base, override):
 
 config = merge(defaults, installed)
 config["display_rotation"] = 180
+config["boot_hold_seconds"] = max(1.4, float(config.get("boot_hold_seconds", 1.4)))
 if not isinstance(config.get("led_gpios"), dict):
     config["led_gpios"] = defaults["led_gpios"]
 if not isinstance(config.get("encoder_gpios"), dict):
@@ -210,6 +215,7 @@ backup_if_present "$CONTROL_API_MODULE" relaylink_control_api.py
 backup_if_present "$CORE_MODULE" relaylink_core.py
 backup_if_present "$DISPLAY_MODULE" relaylink_display.py
 backup_if_present "$TERMINAL_MODULE" relaylink_terminal.py
+backup_if_present "$SOUND_MODULE" relaylink_sound.py
 backup_if_present "$TAKEOVER_SCRIPT" relaylink-display-takeover.sh
 backup_if_present "$SYSTEM_SETUP_SCRIPT" relaylink-system-setup.sh
 backup_if_present "$UDEV_RULE" 90-relaylink-input.rules
@@ -229,6 +235,7 @@ run_root install -m 0644 "$CONTROL_API_SOURCE" "$CONTROL_API_MODULE"
 run_root install -m 0644 "$CORE_SOURCE" "$CORE_MODULE"
 run_root install -m 0644 "$DISPLAY_SOURCE" "$DISPLAY_MODULE"
 run_root install -m 0644 "$TERMINAL_SOURCE" "$TERMINAL_MODULE"
+run_root install -m 0644 "$SOUND_SOURCE" "$SOUND_MODULE"
 run_root install -m 0755 "$TAKEOVER_SOURCE" "$TAKEOVER_SCRIPT"
 run_root install -m 0755 "$SYSTEM_SETUP_SOURCE" "$SYSTEM_SETUP_SCRIPT"
 run_root install -m 0644 "$UDEV_SOURCE" "$UDEV_RULE"
@@ -239,9 +246,10 @@ INSTALLED_CONTROL_API_HASH="$(run_root sha256sum "$CONTROL_API_MODULE" | awk '{p
 INSTALLED_CORE_HASH="$(run_root sha256sum "$CORE_MODULE" | awk '{print $1}')"
 INSTALLED_DISPLAY_HASH="$(run_root sha256sum "$DISPLAY_MODULE" | awk '{print $1}')"
 INSTALLED_TERMINAL_HASH="$(run_root sha256sum "$TERMINAL_MODULE" | awk '{print $1}')"
+INSTALLED_SOUND_HASH="$(run_root sha256sum "$SOUND_MODULE" | awk '{print $1}')"
 INSTALLED_SYSTEM_SETUP_HASH="$(run_root sha256sum "$SYSTEM_SETUP_SCRIPT")"
 INSTALLED_SYSTEM_SETUP_HASH="${INSTALLED_SYSTEM_SETUP_HASH%% *}"
-if [[ "$INSTALLED_HASH" != "$APP_HASH" || "$INSTALLED_CONTROL_API_HASH" != "$CONTROL_API_HASH" || "$INSTALLED_CORE_HASH" != "$CORE_HASH" || "$INSTALLED_DISPLAY_HASH" != "$DISPLAY_HASH" || "$INSTALLED_TERMINAL_HASH" != "$TERMINAL_HASH" || "$INSTALLED_SYSTEM_SETUP_HASH" != "$SYSTEM_SETUP_HASH" ]]; then
+if [[ "$INSTALLED_HASH" != "$APP_HASH" || "$INSTALLED_CONTROL_API_HASH" != "$CONTROL_API_HASH" || "$INSTALLED_CORE_HASH" != "$CORE_HASH" || "$INSTALLED_DISPLAY_HASH" != "$DISPLAY_HASH" || "$INSTALLED_TERMINAL_HASH" != "$TERMINAL_HASH" || "$INSTALLED_SOUND_HASH" != "$SOUND_HASH" || "$INSTALLED_SYSTEM_SETUP_HASH" != "$SYSTEM_SETUP_HASH" ]]; then
   echo "Installed application files do not match the current source." >&2
   false
 fi
@@ -249,7 +257,7 @@ run_root install -o relaylink -g relaylink -m 0640 "$MERGED_CONFIG" "$CONFIG"
 run_root install -m 0644 "$SERVICE_SOURCE" "$SERVICE"
 
 echo "==> Enabling autostart and starting rackpanel..."
-run_root python3 -m py_compile "$APP" "$CONTROL_API_MODULE" "$CORE_MODULE" "$DISPLAY_MODULE" "$TERMINAL_MODULE"
+run_root python3 -m py_compile "$APP" "$CONTROL_API_MODULE" "$CORE_MODULE" "$DISPLAY_MODULE" "$TERMINAL_MODULE" "$SOUND_MODULE"
 run_root python3 -m json.tool "$CONFIG" >/dev/null
 run_root systemctl daemon-reload
 run_root systemctl enable rackpanel.service
