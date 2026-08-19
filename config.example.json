@@ -1,11 +1,10 @@
 {
-  "prometheus_url": "http://100.110.87.91:9090",
+  "prometheus_url": "http://127.0.0.1:9090",
   "framebuffer": "/dev/fb0",
   "display_rotation": 180,
   "display_lock": "/run/relaylink/display.lock",
   "hdmi_framebuffers": "auto",
   "hdmi_scan_seconds": 2.0,
-  "boot_logo": "/opt/rackpanel/BootLogo.png",
   "boot_fps": 30,
   "boot_fade_in_seconds": 0.7,
   "boot_hold_seconds": 0.4,

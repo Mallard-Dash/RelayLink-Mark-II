@@ -150,7 +150,7 @@ class DisplayAndInputTests(unittest.TestCase):
                 self.closed = True
 
         with tempfile.TemporaryDirectory() as directory:
-            config = json.loads(Path("loki-rackpanel/config.json").read_text())
+            config = json.loads(Path("config.example.json").read_text())
             config["warning_db"] = str(Path(directory) / "warnings.sqlite3")
             panel = RackPanel(config, preview=True)
             self.addCleanup(panel.warnings.close)
@@ -161,6 +161,15 @@ class DisplayAndInputTests(unittest.TestCase):
             self.assertFalse(panel.terminal_mode)
             self.assertTrue(terminal.closed)
             self.assertEqual(panel.warnings.active(), [])
+
+    def test_boot_splash_is_generated_without_external_asset(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            config = json.loads(Path("config.example.json").read_text())
+            config["warning_db"] = str(Path(directory) / "warnings.sqlite3")
+            panel = RackPanel(config, preview=True)
+            self.addCleanup(panel.warnings.close)
+            self.assertEqual(panel._boot_splash().size, (128, 160))
+            self.assertNotIn("boot_logo", config)
 
     def test_i32_converter_matches_rust_binary_and_hex(self) -> None:
         self.assertEqual(
@@ -174,7 +183,7 @@ class DisplayAndInputTests(unittest.TestCase):
 
     def test_converter_keyboard_entry_and_backspace(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            config = json.loads(Path("loki-rackpanel/config.json").read_text())
+            config = json.loads(Path("config.example.json").read_text())
             config["warning_db"] = str(Path(directory) / "warnings.sqlite3")
             panel = RackPanel(config, preview=True)
             self.addCleanup(panel.warnings.close)
@@ -191,7 +200,7 @@ class DisplayAndInputTests(unittest.TestCase):
 
     def test_encoder_wrap_and_led_test_edge_exit(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            config = json.loads(Path("loki-rackpanel/config.json").read_text())
+            config = json.loads(Path("config.example.json").read_text())
             config["warning_db"] = str(Path(directory) / "warnings.sqlite3")
             config["encoder_debounce_seconds"] = 0.0
             panel = RackPanel(config, preview=True)

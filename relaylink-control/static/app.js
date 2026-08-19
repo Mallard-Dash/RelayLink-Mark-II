@@ -60,9 +60,9 @@ function formatUptime(seconds) {
 
 function setService(prefix, online, detail, warning = false) {
   const badge = byId(prefix + "-state");
-  badge.textContent = online ? "ONLINE" : warning ? "VARNING" : "OFFLINE";
+  badge.textContent = online ? "ONLINE" : warning ? "WARNING" : "OFFLINE";
   badge.className = "state-badge " + (online ? "ok" : warning ? "warning" : "error");
-  byId(prefix + "-detail").textContent = detail || (online ? "Ansluten" : "Inte ansluten");
+  byId(prefix + "-detail").textContent = detail || (online ? "Connected" : "Not connected");
 }
 
 function renderLeds(leds, testActive) {
@@ -84,7 +84,7 @@ function renderStatus(status) {
   const warnings = status.warnings || {};
   const device = status.device || {};
 
-  setConnection(true, "Ansluten via SSH");
+  setConnection(true, "Connected through SSH");
   setNotice("");
   setMeter("cpu", health.cpu_percent);
   setMeter("ram", health.ram_percent);
@@ -93,16 +93,16 @@ function renderStatus(status) {
 
   const internet = network.internet || {};
   setService("internet", Boolean(internet.online),
-    internet.online ? internet.latency_ms + " ms" : internet.error || "Ingen kontakt");
+    internet.online ? internet.latency_ms + " ms" : internet.error || "No connection");
 
   const tailscale = network.tailscale || {};
   setService("tailscale", Boolean(tailscale.online),
-    tailscale.ip || (tailscale.checked ? "Offline" : "Kontrolleras"),
+    tailscale.ip || (tailscale.checked ? "Offline" : "Checking"),
     tailscale.checked && !tailscale.online);
 
   const prometheus = network.prometheus || {};
   setService("prometheus", Boolean(prometheus.online),
-    prometheus.error || (prometheus.checked ? "Ansluten" : "Kontrolleras"),
+    prometheus.error || (prometheus.checked ? "Connected" : "Checking"),
     prometheus.checked && !prometheus.online);
 
   const hostname = device.hostname || "RelayLink";
@@ -112,7 +112,7 @@ function renderStatus(status) {
   byId("device-page").textContent = panel.page_name || "--";
   byId("warning-count").textContent = warnings.active ?? "--";
   byId("unacked-count").textContent = warnings.unacknowledged ?? "--";
-  byId("last-update").textContent = "Uppdaterad " + new Date().toLocaleTimeString("sv-SE");
+  byId("last-update").textContent = "Updated " + new Date().toLocaleTimeString("en-GB");
 
   const test = panel.hardware_test || {};
   byId("test-banner").classList.toggle("hidden", !test.active);
@@ -121,7 +121,7 @@ function renderStatus(status) {
 }
 
 function clearLiveState(message) {
-  setConnection(false, "Frånkopplad");
+  setConnection(false, "Disconnected");
   setNotice(message);
 }
 
@@ -165,7 +165,7 @@ async function refreshChecks(force = false) {
   try {
     const path = force ? "/api/device/checks/run" : "/api/device/checks";
     renderChecks(await api(path, force ? { method: "POST", body: "{}" } : {}));
-    if (force) showToast("Systemchecken är klar.");
+    if (force) showToast("System checks completed.");
   } catch (error) {
     if (force) showToast(error.message, true);
   } finally {
@@ -181,7 +181,7 @@ async function loadSettings() {
     byId("ssh-target").value = settings.ssh_target || "";
     byId("ssh-port").value = settings.ssh_port || 22;
     byId("identity-file").value = settings.identity_file || "";
-    byId("sidebar-target").textContent = settings.ssh_target || "SSH-tunnel saknas";
+    byId("sidebar-target").textContent = settings.ssh_target || "SSH tunnel not configured";
     if (!configured) settingsDialog.showModal();
     else {
       await refreshStatus();
@@ -199,7 +199,7 @@ byId("settings-form").addEventListener("submit", async (event) => {
   const saveButton = byId("save-settings");
   errorLabel.textContent = "";
   saveButton.disabled = true;
-  saveButton.textContent = "Ansluter…";
+  saveButton.textContent = "Connecting…";
   const payload = {
     ssh_target: byId("ssh-target").value,
     ssh_port: Number(byId("ssh-port").value),
@@ -215,14 +215,14 @@ byId("settings-form").addEventListener("submit", async (event) => {
       byId("sidebar-hostname").textContent = result.device.hostname;
     }
     settingsDialog.close();
-    showToast("SSH-tunneln är ansluten.");
+    showToast("SSH tunnel connected.");
     await refreshStatus();
     await refreshChecks();
   } catch (error) {
     errorLabel.textContent = error.message;
   } finally {
     saveButton.disabled = false;
-    saveButton.textContent = "Spara och anslut";
+    saveButton.textContent = "Save and connect";
   }
 });
 
@@ -237,7 +237,7 @@ document.querySelectorAll("[data-led-role]").forEach((button) => {
           duration: 1.2,
         }),
       });
-      showToast(button.dataset.ledRole.toUpperCase() + " testas.");
+      showToast(button.dataset.ledRole.toUpperCase() + " test started.");
       setTimeout(refreshStatus, 120);
     } catch (error) { showToast(error.message, true); }
   });
@@ -248,7 +248,7 @@ byId("test-all-leds").addEventListener("click", async () => {
     await api("/api/device/led-test", {
       method: "POST", body: JSON.stringify({ role: "all", duration: 0.45 }),
     });
-    showToast("Alla sex lampor testas i följd.");
+    showToast("Testing all six LEDs in sequence.");
     setTimeout(refreshStatus, 120);
   } catch (error) { showToast(error.message, true); }
 });
@@ -259,7 +259,7 @@ document.querySelectorAll("[data-page]").forEach((button) => {
       await api("/api/device/page", {
         method: "POST", body: JSON.stringify({ page: button.dataset.page }),
       });
-      showToast("Panelsidan " + button.textContent + " är vald.");
+      showToast("Panel page " + button.textContent + " selected.");
       setTimeout(refreshStatus, 100);
     } catch (error) { showToast(error.message, true); }
   });
@@ -268,7 +268,7 @@ document.querySelectorAll("[data-page]").forEach((button) => {
 byId("acknowledge").addEventListener("click", async () => {
   try {
     await api("/api/device/acknowledge", { method: "POST", body: "{}" });
-    showToast("Aktiva varningar är kvitterade.");
+    showToast("Active warnings acknowledged.");
     setTimeout(refreshStatus, 100);
   } catch (error) { showToast(error.message, true); }
 });

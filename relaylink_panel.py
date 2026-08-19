@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import psutil
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont
 
 try:
     from gpiozero import Button, DigitalInputDevice, LED, RotaryEncoder
@@ -40,7 +40,7 @@ from relaylink_core import (
 )
 
 try:
-    from relaylink_api import ControlAPI
+    from relaylink_control_api import ControlAPI
 except ImportError:
     ControlAPI = None
 
@@ -1041,18 +1041,28 @@ class RackPanel:
                 time.sleep(wait)
             self.fb.show(Image.blend(start, end, self._smootherstep(frame / frames)))
 
+    def _boot_splash(self) -> Image.Image:
+        image = Image.new("RGB", (WIDTH, HEIGHT), "black")
+        draw = ImageDraw.Draw(image)
+        p = self.palette
+        draw.rectangle((5, 5, WIDTH - 6, HEIGHT - 6), outline=p.grid, width=2)
+        draw.line((16, 46, WIDTH - 17, 46), fill=p.accent, width=2)
+        for text, font, y, color in (
+            ("RELAYLINK", self.fonts["large"], 57, p.text),
+            ("MARK-II", self.fonts["bold"], 82, p.accent),
+            ("INITIALIZING", self.fonts["tiny"], 112, p.dim),
+        ):
+            bounds = draw.textbbox((0, 0), text, font=font)
+            draw.text(((WIDTH - bounds[2]) // 2, y), text, font=font, fill=color)
+        return image
+
     def _boot_animation(self, dashboard: Image.Image) -> None:
         if self.fb is None:
             return
-        logo_path = Path(str(self.config.get("boot_logo", "")))
-        if not logo_path.is_file():
-            self.fb.show(dashboard)
-            return
         try:
             black = Image.new("RGB", (WIDTH, HEIGHT), "black")
+            logo = self._boot_splash()
             self.fb.show(black)
-            with Image.open(logo_path) as source:
-                logo = ImageOps.fit(ImageOps.exif_transpose(source).convert("RGB"), (WIDTH, HEIGHT), method=Image.Resampling.LANCZOS)
             fps = max(10.0, float(self.config.get("boot_fps", 30)))
             self._transition(black, logo, float(self.config.get("boot_fade_in_seconds", 0.7)), fps)
             self.stop_event.wait(float(self.config.get("boot_hold_seconds", 0.4)))

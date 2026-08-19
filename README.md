@@ -1,95 +1,110 @@
-# RelayLink Mark-II V2
+# RelayLink Mark II
 
-RelayLink är en 128x160-dashboard för ST7735R/M180-128160 på Raspberry Pi 4. Programmet skriver RGB565 direkt till Linux-framebuffer, övervakar Pi:n och racknoder via Prometheus och styr sex separata indikatorlampor.
+RelayLink is a lightweight Raspberry Pi rack controller built around a native 128×160 display. It renders system status, rack telemetry, warnings, LED diagnostics, a number converter, and a real PTY-backed local terminal without X11 or Wayland.
 
-Aktiv startfil är `rackpanel_v3_acknowledged_alerts.py`. Den delegerar till:
+## Features
 
-- `relaylink_panel.py`: display, menyer, rotary input och monitorer.
-- `relaylink_core.py`: prioriterade varningar och central non-blocking LED-controller.
-- `relaylink_display.py`: enda logiska 128x160-canvasen och TFT/HDMI-sänkarna.
-- `relaylink_terminal.py`: riktig PTY, ANSI-rendering och hot-pluggable evdev-tangentbord.
-- `relaylink_control_api.py`: lokalt autentiserat kontroll-API.
+- One logical 128×160 frame shared by the SPI TFT and optional HDMI mirror.
+- Exclusive TFT ownership with fbcon/getty cleanup and duplicate-writer detection.
+- HDMI hotplug, nearest-neighbor scaling, preserved aspect ratio, and black borders.
+- Real local shell with ANSI rendering and USB keyboard input.
+- `CTRL+SHIFT+L` enters terminal mode from any page; a short rotary press exits it.
+- Raspberry Pi, network, Prometheus node, warning, fan, power, and storage monitoring.
+- Six non-blocking status LEDs plus a dedicated hardware-test page.
+- Decimal `i32` to binary and hexadecimal conversion on the `CONVERTER` page.
+- Localhost-only control API and an optional desktop control application over SSH.
 
-## Installation och uppgradering
+## Repository layout
 
-    ./one_start_fix.sh
+- `relaylink_panel.py` — application entry point, pages, monitoring, and input state.
+- `relaylink_display.py` — single-frame TFT and HDMI output pipeline.
+- `relaylink_terminal.py` — PTY shell and Linux evdev keyboard handling.
+- `relaylink_core.py` — warnings and LED controller.
+- `relaylink_control_api.py` — authenticated localhost device API.
+- `relaylink-control/` — optional browser-based desktop controller.
+- `system/` — systemd unit, display takeover, system setup, and udev rule.
+- `config.example.json` — public defaults without machine-specific credentials.
+- `tests/` — unit and architecture tests.
 
-Skriptet installerar koden till `/opt/rackpanel`, skapar det oprivilegierade kontot `relaylink`, slår ihop lokal konfiguration, tar backup och återställer automatiskt vid installationsfel. Det växlar till `multi-user.target`, stänger av eventuell display manager och `getty@tty1`, rensar `console=tty1`/`fbcon=` ur boot-cmdline och inaktiverar kända äldre paneltjänster för att eliminera konkurrerande displayägare. Föråldrade `button_gpio` och `led_pairs` tas bort under migreringen. Efter en lyckad installation skrivs backupvägen och ett exakt `rollback-console`-kommando ut; hjälpskriptet installeras i `/opt/rackpanel`. Starta om Raspberry Pi en gång efter installationen så den rensade boot-cmdline-konfigurationen gäller från tidig boot.
+## Installation
 
-## Mark-II V2 wiring (BCM)
+Run on the Raspberry Pi:
 
-Displayens befintliga SPI-wiring ändras inte av programmet: MOSI 10, SCLK 11, CS 8, DC 25, RESET 24 och eventuell BL 18.
+```bash
+./install.sh
+sudo reboot
+```
 
-- Encoder CLK: GPIO17
-- Encoder DT: GPIO27
-- Encoder SW: GPIO22
-- PWR: GPIO26
-- I/O: GPIO5
-- LINK: GPIO6
-- FAN: GPIO12
-- WARN: GPIO13
-- TEMP: GPIO16
+The installer:
 
-Alla pins finns centralt i `loki-rackpanel/config.json`. Den gamla separata tryckknappen används inte.
+1. Installs the application in `/opt/rackpanel`.
+2. Creates the unprivileged `relaylink` service account.
+3. Merges existing local settings with `config.example.json`.
+4. Generates a random control API token if none exists.
+5. Disables competing tty1/fbcon and desktop display ownership.
+6. Creates a timestamped backup and prints a rollback command.
 
-## Styrning
+The installed `/opt/rackpanel/config.json` is local state and must never be committed. See [SECURITY.md](SECURITY.md) for the repository's secret-handling policy.
 
-- Vrid medurs/moturs: nästa/föregående sida med wrap-around.
-- Kort tryck: åtgärd endast på LED TEST-sidan.
-- Håll SW minst 3 sekunder: kvittera aktiva varningar och rensa avslutad historik.
-- På sidan `CONVERTER`: skriv ett `i32`-heltal med USB-tangentbordet och tryck Enter. Backspace redigerar; decimal, binärt och hex visas på samma TFT/HDMI-frame.
-- `CTRL+SHIFT+L` på ett USB-tangentbord: gå från valfri sida till TERMINAL MODE.
-- I TERMINAL MODE: skriv direkt i ett riktigt inloggningsskal; kort SW lämnar omedelbart terminalen. Rotation och långtryck ignoreras där.
+## Hardware mapping (BCM)
 
-LED TEST väljer ALL, PWR, I/O, LINK, FAN, WARN eller TEMP. Rotation förbi testlistans kanter lämnar sidan. Testet återgår automatiskt till verklig systemstatus.
+The existing SPI display wiring remains unchanged: MOSI 10, SCLK 11, CS 8, DC 25, RESET 24, and optional backlight 18.
 
-## Displayägarskap, TFT och HDMI
+| Function | GPIO |
+| --- | ---: |
+| Encoder CLK | 17 |
+| Encoder DT | 27 |
+| Encoder SW | 22 |
+| Power LED | 26 |
+| I/O LED | 5 |
+| Link LED | 6 |
+| Fan LED | 12 |
+| Warning LED | 13 |
+| Temperature LED | 16 |
 
-RelayLink skapar varje bild exakt en gång på en logisk 128x160-canvas. Samma bild skickas till TFT och till varje upptäckt HDMI-fbdev; HDMI skalas med nearest-neighbor, bibehållet 4:5-format och svarta kanter. Hotplug söks om utan att HDMI är ett startkrav. TFT förblir primär och `display_rotation` appliceras endast som fysisk TFT-orientering.
+## Controls
 
-Före appstart kopplas kernelns fbcon loss. TFT-enheten reserveras med ägare `relaylink`, mode `0600`, och en konkurrerande userspace-öppning gör att starten stoppas. Själva appen håller dessutom ett exklusivt lås i `/run/relaylink/display.lock`. Ingen desktop eller Linux-VT ritas på skärmen.
+- Rotate: move between pages with wrap-around.
+- Short press: activate the selected LED test; in terminal mode, exit immediately.
+- Hold for at least three seconds: acknowledge active warnings in RelayLink mode.
+- `CTRL+SHIFT+L`: open terminal mode from any RelayLink page.
+- `CONVERTER`: type a decimal `i32`, press Enter, and use Backspace to edit.
 
-TERMINAL MODE använder en riktig PTY med `TERM=xterm-256color`, ett normalt Bash-inloggningsskal som användaren `relaylink`, ANSI-färger, markör och terminalscrollning. Teckenstorleken bestämmer automatiskt rad- och kolumnantal inom 128x160.
+Negative converter values use 32-bit two's-complement binary and hexadecimal formatting, matching Rust's signed integer formatting.
 
-## Noder och avsiktligt offline-läge
+## Configuration
 
-Upptäckta noder visas, men genererar inte unreachable-larm förrän de uttryckligen konfigurerats som förväntat online:
+Copy values from `config.example.json` into the installed configuration only when customization is required. In particular, set `prometheus_url`, expected rack nodes, framebuffer selection, and any optional fan tachometer GPIO for the target device.
 
-    "nodes": {
-      "node-label-from-prometheus": {
-        "display_name": "AURORA",
-        "state": "online"
-      },
-      "maintenance-node": {
-        "display_name": "ODEN",
-        "state": "maintenance"
-      }
-    }
+Node states are `online`, `offline`, `maintenance`, `disabled`, or `monitor`. Only nodes explicitly expected to be online produce unreachable alerts.
 
-Tillåtna state-värden är `online`, `offline`, `maintenance`, `disabled` och `monitor`. Detta förhindrar falska larm för avsiktligt avstängda noder.
+## Desktop control application
 
-## Övervakning
+```bash
+./relaylink-control/start.sh
+```
 
-Internetstatus verifieras med tidsbegränsad TCP-anslutning och skiljs från interface/LAN-status. Lokal diskaktivitet filtreras med minsta byte/operationsnivå. Temperatur använder hysteresis. Swap kräver både procent- och bytetröskel. Read-only root filesystem och aktuella Raspberry Pi throttle-bitar används som verkliga felkällor.
+Open `http://127.0.0.1:8877`. The controller stores its settings under the user's XDG configuration directory with mode `0600`, opens an SSH tunnel, and never exposes the device API beyond localhost.
 
-FAN är avsiktligt `not monitored` när `fan_tach_gpio` är null. En tvåledad 5 V-fläkt ger ingen RPM-feedback; inget värde fabriceras.
+## Diagnostics
 
-## Kontrollapplikation
+```bash
+sudo systemctl status rackpanel --no-pager
+sudo journalctl -u rackpanel -b --no-pager
+cat /sys/class/graphics/fb0/virtual_size
+cat /sys/class/graphics/fb0/bits_per_pixel
+cat /sys/class/graphics/fb0/stride
+cat /sys/class/vtconsole/vtcon*/bind
+sudo fuser -v /dev/fb0
+```
 
-    ./start_relaylink_control.sh
+The configured TFT framebuffer must be 128×160 at 16, 24, or 32 bits per pixel. HDMI and keyboard support are optional; the TFT remains the primary display.
 
-Öppna `http://127.0.0.1:8877`. Appen skapar en SSH-tunnel till det localhost-bundna API:t på Pi:n.
+## Testing
 
-## Diagnostik
-
-    sudo systemctl status rackpanel --no-pager
-    sudo journalctl -u rackpanel -b --no-pager
-    cat /sys/class/graphics/fb0/virtual_size
-    cat /sys/class/graphics/fb0/bits_per_pixel
-    cat /sys/class/graphics/fb0/stride
-    cat /sys/class/vtconsole/vtcon*/bind
-    sudo fuser -v /dev/fb0
-    systemctl get-default
-    systemctl is-enabled getty@tty1.service display-manager.service
-
-Den konfigurerade TFT-framebuffern måste vara 128x160 och kan vara 16, 24 eller 32 bitar. Om TFT inte är `/dev/fb0`, ändra `framebuffer`; HDMI kan anges explicit i `hdmi_framebuffers` om automatisk DRM-fbdev-upptäckt inte räcker.
+```bash
+python3 -m unittest discover -s tests -v
+bash -n install.sh
+sh -n system/relaylink-display-takeover.sh
+sh -n system/relaylink-system-setup.sh
+```

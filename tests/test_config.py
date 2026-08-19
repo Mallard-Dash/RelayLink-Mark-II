@@ -6,7 +6,7 @@ from pathlib import Path
 class MarkIIV2ConfigTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.config = json.loads(Path("loki-rackpanel/config.json").read_text())
+        cls.config = json.loads(Path("config.example.json").read_text())
 
     def test_gpio_plan_has_no_conflicts(self) -> None:
         display = {10, 11, 8, 25, 24, 18}

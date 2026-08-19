@@ -6,8 +6,8 @@ from pathlib import Path
 class DisplayOwnershipTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.config = json.loads(Path("loki-rackpanel/config.json").read_text())
-        cls.service = Path("loki-rackpanel/rackpanel.service").read_text()
+        cls.config = json.loads(Path("config.example.json").read_text())
+        cls.service = Path("system/rackpanel.service").read_text()
         cls.takeover = Path("system/relaylink-display-takeover.sh").read_text()
         cls.setup = Path("system/relaylink-system-setup.sh").read_text()
 

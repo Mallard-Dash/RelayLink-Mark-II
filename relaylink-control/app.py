@@ -70,21 +70,21 @@ def validate_settings(payload: dict[str, Any]) -> dict[str, Any]:
     if not target or not SSH_TARGET_PATTERN.fullmatch(target) or target.startswith("-"):
         raise ControlError(
             400,
-            "SSH-målet ska vara exempelvis pi@relaylink.local eller pi@100.x.y.z.",
+            "The SSH target must look like pi@relaylink.local or pi@100.x.y.z.",
         )
 
     try:
         ssh_port = int(payload.get("ssh_port", 22))
     except (TypeError, ValueError) as exc:
-        raise ControlError(400, "SSH-porten måste vara ett nummer.") from exc
+        raise ControlError(400, "The SSH port must be a number.") from exc
     if not 1 <= ssh_port <= 65535:
-        raise ControlError(400, "SSH-porten ligger utanför tillåtet intervall.")
+        raise ControlError(400, "The SSH port is outside the allowed range.")
 
     identity_file = str(payload.get("identity_file", "")).strip()
     if identity_file:
         identity = Path(identity_file).expanduser()
         if not identity.is_file():
-            raise ControlError(400, f"SSH-nyckeln finns inte: {identity}")
+            raise ControlError(400, f"SSH key not found: {identity}")
         identity_file = str(identity.resolve())
 
     return {
@@ -171,19 +171,19 @@ class TunnelManager:
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise ControlError(502, f"Kunde inte köra SSH: {exc}") from exc
+            raise ControlError(502, f"Could not run SSH: {exc}") from exc
         if result.returncode != 0:
             detail = result.stderr.decode("utf-8", errors="replace").strip()
             raise ControlError(
                 502,
-                "SSH-anslutningen misslyckades. Kontrollera nyckel och mål. "
+                "The SSH connection failed. Check the key and target. "
                 + detail[-240:],
             )
         token = result.stdout.decode("utf-8", errors="replace").strip()
         if len(token) < 20:
             raise ControlError(
                 502,
-                "RelayLink-enheten saknar en giltig kontrolltoken. Kör one_start_fix.sh på Pi:n.",
+                "The RelayLink device does not have a valid control token. Run install.sh on the Pi.",
             )
         return token
 
@@ -202,7 +202,7 @@ class TunnelManager:
 
             self._close_locked()
             if shutil.which("ssh") is None:
-                raise ControlError(500, "OpenSSH-klienten saknas på datorn.")
+                raise ControlError(500, "The OpenSSH client is not installed.")
 
             token = self._read_remote_token(settings)
             local_port = self._free_port()
@@ -225,7 +225,7 @@ class TunnelManager:
                     stderr=subprocess.DEVNULL,
                 )
             except OSError as exc:
-                raise ControlError(502, f"Kunde inte starta SSH-tunneln: {exc}") from exc
+                raise ControlError(502, f"Could not start the SSH tunnel: {exc}") from exc
 
             deadline = time.monotonic() + 7.0
             connected = False
@@ -248,7 +248,7 @@ class TunnelManager:
                     process.wait(timeout=2.0)
                 raise ControlError(
                     502,
-                    "SSH-tunneln kunde inte öppnas. Kontrollera att rackpanel kör den senaste versionen.",
+                    "The SSH tunnel could not be opened. Verify that RelayLink is running the latest version.",
                 )
 
             self.process = process
@@ -291,7 +291,7 @@ class TunnelManager:
             return exc.code, detail
         except (OSError, urllib.error.URLError) as exc:
             self.reset()
-            raise ControlError(502, f"RelayLink svarar inte: {exc}") from exc
+            raise ControlError(502, f"RelayLink is not responding: {exc}") from exc
 
 
 class LocalControlServer(ThreadingHTTPServer):
@@ -330,17 +330,17 @@ class LocalHandler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError as exc:
-            raise ControlError(400, "Ogiltig Content-Length.") from exc
+            raise ControlError(400, "Invalid Content-Length.") from exc
         if length < 0 or length > 32_768:
-            raise ControlError(413, "För stor förfrågan.")
+            raise ControlError(413, "Request body is too large.")
         if length == 0:
             return {}
         try:
             payload = json.loads(self.rfile.read(length))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ControlError(400, "Ogiltig JSON.") from exc
+            raise ControlError(400, "Invalid JSON.") from exc
         if not isinstance(payload, dict):
-            raise ControlError(400, "JSON måste vara ett objekt.")
+            raise ControlError(400, "JSON must be an object.")
         return payload
 
     def _serve_static(self, request_path: str) -> None:
@@ -420,7 +420,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                     "/api/v1/status",
                 )
                 if status >= 400:
-                    raise ControlError(status, str(device.get("error", "Anslutningen misslyckades.")))
+                    raise ControlError(status, str(device.get("error", "The connection failed.")))
                 self._send_json(
                     200,
                     {
@@ -432,7 +432,7 @@ class LocalHandler(BaseHTTPRequestHandler):
 
             remote = self._proxy_path(path)
             if remote is None:
-                self._send_json(404, {"error": "Hittades inte."})
+                self._send_json(404, {"error": "Not found."})
                 return
             status, response = self.server.tunnel.request("POST", remote, payload)
             self._send_json(status, response)
