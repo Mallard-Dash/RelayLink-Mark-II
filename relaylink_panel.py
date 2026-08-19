@@ -84,6 +84,22 @@ class PrometheusClient:
 Framebuffer = FramebufferSink
 
 
+def convert_i32(text: str) -> dict[str, str]:
+    """Match Rust i32 decimal parsing and lower binary/hex formatting."""
+    normalized = text.strip()
+    if not normalized:
+        raise ValueError("input is empty")
+    value = int(normalized, 10)
+    if not -(2**31) <= value <= 2**31 - 1:
+        raise ValueError("input is outside i32 range")
+    encoded = value & 0xFFFFFFFF if value < 0 else value
+    return {
+        "decimal": str(value),
+        "binary": format(encoded, "b"),
+        "hexadecimal": format(encoded, "x"),
+    }
+
+
 class RackPanel:
     PAGE_NAMES = [
         "OVERVIEW",
@@ -91,9 +107,12 @@ class RackPanel:
         "RACK NODES",
         "NETWORK",
         "WARNINGS",
+        "CONVERTER",
         "LED TEST",
     ]
     LED_TEST_ITEMS = ["EXIT", "ALL", "PWR", "I/O", "LINK", "FAN", "WARN", "TEMP"]
+    CONVERTER_PAGE = 5
+    LED_TEST_PAGE = 6
 
     def __init__(self, config: dict[str, Any], preview: bool = False) -> None:
         self.config = config
@@ -114,6 +133,9 @@ class RackPanel:
         self.terminal: PTYTerminal | None = None
         self.keyboard: KeyboardInput | None = None
         self.last_local: dict[str, Any] | None = None
+        self.converter_input = ""
+        self.converter_result: dict[str, str] | None = None
+        self.converter_error = ""
         self.led_test_selection = 1
         self.long_hold = False
         self.last_encoder_event = 0.0
@@ -167,6 +189,7 @@ class RackPanel:
                 self.enter_terminal_mode,
                 lambda: self.terminal_mode,
                 self._terminal_write,
+                self._relaylink_key,
             )
 
     
@@ -180,6 +203,35 @@ class RackPanel:
             terminal = self.terminal
         if terminal is not None:
             terminal.write(data)
+
+    def _relaylink_key(self, data: bytes) -> None:
+        with self.page_lock:
+            if self.page != self.CONVERTER_PAGE:
+                return
+            if data in (b"\r", b"\n"):
+                try:
+                    self.converter_result = convert_i32(self.converter_input)
+                    self.converter_error = ""
+                except (TypeError, ValueError):
+                    self.converter_result = None
+                    self.converter_error = "ENTER VALID I32"
+                return
+            if data in (b"\x7f", b"\b"):
+                self.converter_input = self.converter_input[:-1]
+                self.converter_result = None
+                self.converter_error = ""
+                return
+            if len(data) != 1:
+                return
+            try:
+                character = data.decode("ascii")
+            except UnicodeDecodeError:
+                return
+            valid_sign = character in "+-" and not self.converter_input
+            if (character.isdigit() or valid_sign) and len(self.converter_input) < 11:
+                self.converter_input += character
+                self.converter_result = None
+                self.converter_error = ""
 
     def enter_terminal_mode(self) -> None:
         with self.mode_lock:
@@ -333,9 +385,9 @@ class RackPanel:
             if now - self.last_encoder_event < debounce:
                 return
             self.last_encoder_event = now
-            if self.page != 5:
+            if self.page != self.LED_TEST_PAGE:
                 self.page = (self.page + direction) % len(self.PAGE_NAMES)
-                if self.page == 5:
+                if self.page == self.LED_TEST_PAGE:
                     self.led_test_selection = 1 if direction > 0 else len(self.LED_TEST_ITEMS) - 1
                 return
             next_item = self.led_test_selection + direction
@@ -343,7 +395,7 @@ class RackPanel:
                 self.page = 0
                 self.led_test_selection = 1
             elif next_item <= 0:
-                self.page = 4
+                self.page = self.CONVERTER_PAGE
                 self.led_test_selection = 1
             else:
                 self.led_test_selection = next_item
@@ -365,7 +417,7 @@ class RackPanel:
             self.long_hold = False
             return
         with self.page_lock:
-            if self.page != 5:
+            if self.page != self.LED_TEST_PAGE:
                 return
             selection = self.LED_TEST_ITEMS[self.led_test_selection]
             if selection == "EXIT":
@@ -887,6 +939,37 @@ class RackPanel:
         else:
             draw.text((7, 119), "HOLD 3S TO ACK", font=self.fonts["small"], fill=p.warning)
 
+    def render_converter(self, draw: ImageDraw.ImageDraw) -> None:
+        p = self.palette
+        with self.page_lock:
+            entered = self.converter_input
+            result = dict(self.converter_result) if self.converter_result else None
+            error = self.converter_error
+        self._header(draw, "CONVERTER")
+        draw.text((6, 22), "DECIMAL I32 + ENTER", font=self.fonts["tiny"], fill=p.dim)
+        draw.rectangle((5, 33, 122, 48), outline=p.accent)
+        draw.text((8, 35), (entered or "_")[-16:], font=self.fonts["body"], fill=p.text)
+        if error:
+            draw.text((6, 57), error, font=self.fonts["small"], fill=p.critical)
+            draw.text((6, 75), "RANGE", font=self.fonts["tiny"], fill=p.dim)
+            draw.text((6, 85), "-2147483648", font=self.fonts["small"], fill=p.text)
+            draw.text((6, 97), "TO 2147483647", font=self.fonts["small"], fill=p.text)
+        elif result is not None:
+            draw.text((6, 53), "DEC", font=self.fonts["tiny"], fill=p.dim)
+            draw.text((34, 52), result["decimal"], font=self.fonts["small"], fill=p.text)
+            draw.text((6, 69), "BIN", font=self.fonts["tiny"], fill=p.dim)
+            binary = result["binary"]
+            binary_lines = [binary[index:index + 16] for index in range(0, len(binary), 16)]
+            for index, line in enumerate(binary_lines[:2]):
+                draw.text((6, 79 + index * 11), line, font=self.fonts["small"], fill=p.blue)
+            draw.text((6, 105), "HEX", font=self.fonts["tiny"], fill=p.dim)
+            draw.text((34, 104), result["hexadecimal"], font=self.fonts["body"], fill=p.accent)
+        else:
+            draw.text((16, 65), "USB KEYBOARD READY", font=self.fonts["small"], fill=p.ok)
+            draw.text((13, 82), "TYPE AN INTEGER", font=self.fonts["body"], fill=p.text)
+            draw.text((18, 98), "THEN PRESS ENTER", font=self.fonts["tiny"], fill=p.dim)
+        draw.text((6, 135), "BACKSPACE EDITS", font=self.fonts["tiny"], fill=p.dim)
+
     def render_led_test(self, draw: ImageDraw.ImageDraw) -> None:
         p = self.palette
         self._header(draw, "LED TEST")
@@ -909,7 +992,7 @@ class RackPanel:
             draw.text((7, 125), "WARNINGS ACKNOWLEDGED", font=self.fonts["small"], fill=p.ok)
             draw.text((15, 136), "MONITORING CONTINUES", font=self.fonts["tiny"], fill=p.dim)
             return
-        if self.page == 4:
+        if self.page in (4, self.CONVERTER_PAGE):
             return
         pending = self.warnings.active(include_acknowledged=False)
         if not pending:
@@ -935,6 +1018,8 @@ class RackPanel:
             self.render_network(draw)
         elif page == 4:
             self.render_warnings(draw)
+        elif page == self.CONVERTER_PAGE:
+            self.render_converter(draw)
         else:
             self.render_led_test(draw)
         self._render_overlay(draw)

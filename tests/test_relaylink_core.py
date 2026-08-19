@@ -9,10 +9,10 @@ from pathlib import Path
 
 try:
     from PIL import Image
-    from relaylink_panel import Framebuffer, RackPanel
+    from relaylink_panel import Framebuffer, RackPanel, convert_i32
     HAS_RUNTIME_DEPS = True
 except ModuleNotFoundError:
-    Image = Framebuffer = RackPanel = None
+    Image = Framebuffer = RackPanel = convert_i32 = None
     HAS_RUNTIME_DEPS = False
 
 from relaylink_core import (
@@ -162,6 +162,33 @@ class DisplayAndInputTests(unittest.TestCase):
             self.assertTrue(terminal.closed)
             self.assertEqual(panel.warnings.active(), [])
 
+    def test_i32_converter_matches_rust_binary_and_hex(self) -> None:
+        self.assertEqual(
+            convert_i32("42"),
+            {"decimal": "42", "binary": "101010", "hexadecimal": "2a"},
+        )
+        self.assertEqual(convert_i32("-1")["binary"], "1" * 32)
+        self.assertEqual(convert_i32("-1")["hexadecimal"], "ffffffff")
+        with self.assertRaises(ValueError):
+            convert_i32("2147483648")
+
+    def test_converter_keyboard_entry_and_backspace(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            config = json.loads(Path("loki-rackpanel/config.json").read_text())
+            config["warning_db"] = str(Path(directory) / "warnings.sqlite3")
+            panel = RackPanel(config, preview=True)
+            self.addCleanup(panel.warnings.close)
+            panel.page = panel.CONVERTER_PAGE
+            for character in b"-15":
+                panel._relaylink_key(bytes((character,)))
+            panel._relaylink_key(b"\r")
+            self.assertEqual(panel.converter_result["decimal"], "-15")
+            self.assertEqual(panel.converter_result["hexadecimal"], "fffffff1")
+            panel._relaylink_key(b"\x7f")
+            self.assertEqual(panel.converter_input, "-1")
+            self.assertIsNone(panel.converter_result)
+            self.assertEqual(panel.render({}).size, (128, 160))
+
     def test_encoder_wrap_and_led_test_edge_exit(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             config = json.loads(Path("loki-rackpanel/config.json").read_text())
@@ -171,10 +198,15 @@ class DisplayAndInputTests(unittest.TestCase):
             self.addCleanup(panel.warnings.close)
             panel.page = 0
             panel._encoder_turn(-1)
-            self.assertEqual(panel.page, 5)
+            self.assertEqual(panel.page, panel.LED_TEST_PAGE)
             self.assertEqual(panel.LED_TEST_ITEMS[panel.led_test_selection], "TEMP")
             panel._encoder_turn(1)
             self.assertEqual(panel.page, 0)
+            panel.page = 4
+            panel._encoder_turn(1)
+            self.assertEqual(panel.page, panel.CONVERTER_PAGE)
+            panel._encoder_turn(1)
+            self.assertEqual(panel.page, panel.LED_TEST_PAGE)
 
 
 if __name__ == "__main__":

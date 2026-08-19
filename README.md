@@ -37,6 +37,7 @@ Alla pins finns centralt i `loki-rackpanel/config.json`. Den gamla separata tryc
 - Vrid medurs/moturs: nästa/föregående sida med wrap-around.
 - Kort tryck: åtgärd endast på LED TEST-sidan.
 - Håll SW minst 3 sekunder: kvittera aktiva varningar och rensa avslutad historik.
+- På sidan `CONVERTER`: skriv ett `i32`-heltal med USB-tangentbordet och tryck Enter. Backspace redigerar; decimal, binärt och hex visas på samma TFT/HDMI-frame.
 - `CTRL+SHIFT+L` på ett USB-tangentbord: gå från valfri sida till TERMINAL MODE.
 - I TERMINAL MODE: skriv direkt i ett riktigt inloggningsskal; kort SW lämnar omedelbart terminalen. Rotation och långtryck ignoreras där.
 

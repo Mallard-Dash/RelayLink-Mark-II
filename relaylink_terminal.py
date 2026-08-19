@@ -314,6 +314,12 @@ class KeyboardInput:
         "KEY_APOSTROPHE": ("'", '"'), "KEY_GRAVE": ("`", "~"),
         "KEY_COMMA": (",", "<"), "KEY_DOT": (".", ">"),
         "KEY_SLASH": ("/", "?"),
+        "KEY_KP0": ("0", "0"), "KEY_KP1": ("1", "1"),
+        "KEY_KP2": ("2", "2"), "KEY_KP3": ("3", "3"),
+        "KEY_KP4": ("4", "4"), "KEY_KP5": ("5", "5"),
+        "KEY_KP6": ("6", "6"), "KEY_KP7": ("7", "7"),
+        "KEY_KP8": ("8", "8"), "KEY_KP9": ("9", "9"),
+        "KEY_KPMINUS": ("-", "-"), "KEY_KPPLUS": ("+", "+"),
     }
 
     def __init__(
@@ -321,10 +327,12 @@ class KeyboardInput:
         on_terminal_mode: Callable[[], None],
         terminal_active: Callable[[], bool],
         terminal_write: Callable[[bytes], None],
+        relaylink_write: Callable[[bytes], None] | None = None,
     ) -> None:
         self.on_terminal_mode = on_terminal_mode
         self.terminal_active = terminal_active
         self.terminal_write = terminal_write
+        self.relaylink_write = relaylink_write
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.devices: dict[str, Any] = {}
@@ -430,6 +438,10 @@ class KeyboardInput:
             translated = self._translate(name)
             if translated:
                 self.terminal_write(translated)
+        elif self.relaylink_write is not None:
+            translated = self._translate(name)
+            if translated:
+                self.relaylink_write(translated)
 
     def _worker(self) -> None:
         last_scan = 0.0
