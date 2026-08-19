@@ -1,16 +1,36 @@
 [Unit]
-Description=Loki ST7735 Rack Panel
-After=local-fs.target
+Description=RelayLink Mark-II V2 display owner
+After=local-fs.target systemd-udevd.service plymouth-quit.service
+Conflicts=getty@tty1.service
 
 [Service]
 Type=simple
-User=root
+User=relaylink
+Group=relaylink
+SupplementaryGroups=video render input gpio systemd-journal
 WorkingDirectory=/opt/rackpanel
-ExecStartPre=/bin/sh -c 'i=0; while [ ! -e /dev/fb0 ]; do i=$((i+1)); [ "$i" -ge 100 ] && exit 1; sleep 0.1; done'
+RuntimeDirectory=relaylink
+RuntimeDirectoryMode=0750
+StateDirectory=rackpanel
+StateDirectoryMode=0750
+ExecStartPre=+/opt/rackpanel/relaylink-display-takeover.sh /opt/rackpanel/config.json
 ExecStart=/usr/bin/python3 /opt/rackpanel/rackpanel.py --config /opt/rackpanel/config.json
+TimeoutStartSec=15
 Restart=always
 RestartSec=2
+KillMode=mixed
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+UMask=0027
 Environment=PYTHONUNBUFFERED=1
+Environment=HOME=/var/lib/relaylink
+Environment=USER=relaylink
+Environment=LOGNAME=relaylink
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target

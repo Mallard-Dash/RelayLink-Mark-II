@@ -1,0 +1,2 @@
+# Allow the unprivileged RelayLink service account to read hot-plug keyboards.
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", GROUP="input", MODE="0640", TAG+="systemd"

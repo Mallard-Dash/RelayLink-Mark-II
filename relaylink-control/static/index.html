@@ -118,7 +118,7 @@
             </dl>
             <div class="page-controls" aria-label="Byt panelsida">
               <button data-page="OVERVIEW" type="button">Översikt</button>
-              <button data-page="LOCAL" type="button">Lokalt</button>
+              <button data-page="RASPBERRY PI" type="button">Raspberry Pi</button>
               <button data-page="NETWORK" type="button">Nätverk</button>
               <button data-page="WARNINGS" type="button">Varningar</button>
             </div>
@@ -144,34 +144,12 @@
         </div>
 
         <div class="led-grid">
-          <article class="led-card" data-role-card="power">
-            <div class="led-card-title"><span>POWER</span><small>Systemström</small></div>
-            <div class="lamp-pair">
-              <div class="lamp-unit"><span class="lamp power" id="led-power-0"></span><b>LED 1</b><button data-led-role="power" data-led-channel="0">Testa</button></div>
-              <div class="lamp-unit"><span class="lamp power" id="led-power-1"></span><b>LED 2</b><button data-led-role="power" data-led-channel="1">Testa</button></div>
-            </div>
-          </article>
-          <article class="led-card" data-role-card="io">
-            <div class="led-card-title"><span>I/O</span><small>Diskaktivitet</small></div>
-            <div class="lamp-pair">
-              <div class="lamp-unit"><span class="lamp io" id="led-io-0"></span><b>LED 1</b><button data-led-role="io" data-led-channel="0">Testa</button></div>
-              <div class="lamp-unit"><span class="lamp io" id="led-io-1"></span><b>LED 2</b><button data-led-role="io" data-led-channel="1">Testa</button></div>
-            </div>
-          </article>
-          <article class="led-card" data-role-card="link">
-            <div class="led-card-title"><span>LINK</span><small>Nätverkslänk</small></div>
-            <div class="lamp-pair">
-              <div class="lamp-unit"><span class="lamp link" id="led-link-0"></span><b>LED 1</b><button data-led-role="link" data-led-channel="0">Testa</button></div>
-              <div class="lamp-unit"><span class="lamp link" id="led-link-1"></span><b>LED 2</b><button data-led-role="link" data-led-channel="1">Testa</button></div>
-            </div>
-          </article>
-          <article class="led-card" data-role-card="warn">
-            <div class="led-card-title"><span>WARN</span><small>Systemvarning</small></div>
-            <div class="lamp-pair">
-              <div class="lamp-unit"><span class="lamp warn" id="led-warn-0"></span><b>LED 1</b><button data-led-role="warn" data-led-channel="0">Testa</button></div>
-              <div class="lamp-unit"><span class="lamp warn" id="led-warn-1"></span><b>LED 2</b><button data-led-role="warn" data-led-channel="1">Testa</button></div>
-            </div>
-          </article>
+          <article class="led-card"><div class="led-card-title"><span>POWER</span><small>Systemström</small></div><div class="lamp-pair"><div class="lamp-unit"><span class="lamp power" id="led-power-0"></span><b>PWR</b><button data-led-role="power" data-led-channel="0">Testa</button></div></div></article>
+          <article class="led-card"><div class="led-card-title"><span>I/O</span><small>Diskaktivitet</small></div><div class="lamp-pair"><div class="lamp-unit"><span class="lamp io" id="led-io-0"></span><b>I/O</b><button data-led-role="io" data-led-channel="0">Testa</button></div></div></article>
+          <article class="led-card"><div class="led-card-title"><span>LINK</span><small>Internetanslutning</small></div><div class="lamp-pair"><div class="lamp-unit"><span class="lamp link" id="led-link-0"></span><b>LINK</b><button data-led-role="link" data-led-channel="0">Testa</button></div></div></article>
+          <article class="led-card"><div class="led-card-title"><span>FAN</span><small>Fläktfeedback</small></div><div class="lamp-pair"><div class="lamp-unit"><span class="lamp fan" id="led-fan-0"></span><b>FAN</b><button data-led-role="fan" data-led-channel="0">Testa</button></div></div></article>
+          <article class="led-card"><div class="led-card-title"><span>WARN</span><small>Systemvarning</small></div><div class="lamp-pair"><div class="lamp-unit"><span class="lamp warn" id="led-warn-0"></span><b>WARN</b><button data-led-role="warn" data-led-channel="0">Testa</button></div></div></article>
+          <article class="led-card"><div class="led-card-title"><span>TEMP</span><small>Temperaturlarm</small></div><div class="lamp-pair"><div class="lamp-unit"><span class="lamp temp" id="led-temp-0"></span><b>TEMP</b><button data-led-role="temp" data-led-channel="0">Testa</button></div></div></article>
         </div>
         <p class="hardware-note">Under testet pausas den normala lampstyrningen. Testlampan släcks och normal drift återställs automatiskt.</p>
       </section>

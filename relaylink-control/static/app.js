@@ -66,9 +66,9 @@ function setService(prefix, online, detail, warning = false) {
 }
 
 function renderLeds(leds, testActive) {
-  for (const role of ["power", "io", "link", "warn"]) {
+  for (const role of ["power", "io", "link", "fan", "warn", "temp"]) {
     const channels = leds && leds[role] ? leds[role].channels || [] : [];
-    for (let channel = 0; channel < 2; channel += 1) {
+    for (let channel = 0; channel < 1; channel += 1) {
       byId("led-" + role + "-" + channel).classList.toggle("active", Boolean(channels[channel]));
     }
   }
@@ -237,8 +237,7 @@ document.querySelectorAll("[data-led-role]").forEach((button) => {
           duration: 1.2,
         }),
       });
-      showToast(button.dataset.ledRole.toUpperCase() + " LED " +
-        (Number(button.dataset.ledChannel) + 1) + " testas.");
+      showToast(button.dataset.ledRole.toUpperCase() + " testas.");
       setTimeout(refreshStatus, 120);
     } catch (error) { showToast(error.message, true); }
   });
@@ -249,7 +248,7 @@ byId("test-all-leds").addEventListener("click", async () => {
     await api("/api/device/led-test", {
       method: "POST", body: JSON.stringify({ role: "all", duration: 0.45 }),
     });
-    showToast("Alla åtta lampor testas i följd.");
+    showToast("Alla sex lampor testas i följd.");
     setTimeout(refreshStatus, 120);
   } catch (error) { showToast(error.message, true); }
 });

@@ -1,43 +1,9 @@
-# Loki Rack Panel
+# RelayLink Mark-II V2 runtime
 
-En 128×160-dashboard för ST7735R via Linux DRM-framebuffer.
+Den här katalogen innehåller standardkonfiguration, bootlogo och systemd-service. Projektets aktiva kod ligger i repo-roten och installeras med:
 
-## Standardstyrning
+    ./one_start_fix.sh
 
-- Kort knapptryck: nästa sida
-- Långtryck minst 3 sekunder: kvittera alla aktiva varningar
-- Standardknapp: BCM GPIO5 till GND
+Normal meny styrs med rotary encoder på BCM GPIO17/27/22. Ett USB-tangentbord aktiverar en riktig PTY-terminal med `CTRL+SHIFT+L`; kort SW lämnar terminalen direkt. RelayLink är ensam TFT-ägare och speglar samma logiska 128x160-bild till valfri HDMI-fbdev med nearest-neighbor-skalning. Installationen stänger av fbcon/tty1 och eventuell desktop display manager.
 
-Ändra `button_gpio` i `config.json` om knappen använder en annan GPIO.
-
-## Installation
-
-```bash
-chmod +x install.sh
-./install.sh
-```
-
-## Terminal-sidan
-
-Text som skrivs till följande fil visas på terminal-sidan:
-
-```bash
-echo "$(date +%T) backup completed" | sudo tee -a /var/log/rackpanel-terminal.log
-```
-
-Håll raderna korta; cirka 25 tecken visas.
-
-## Diagnostik
-
-```bash
-sudo systemctl status rackpanel --no-pager
-sudo journalctl -u rackpanel -f
-```
-
-## Avinstallation av tjänsten
-
-```bash
-sudo systemctl disable --now rackpanel
-sudo rm /etc/systemd/system/rackpanel.service
-sudo systemctl daemon-reload
-```
+Se projektets huvud-README för pinout, nodstatus och diagnostik.

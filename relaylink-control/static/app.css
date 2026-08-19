@@ -137,18 +137,19 @@ button:disabled { cursor:not-allowed; opacity:.45; }
 .test-banner small { color:#9bc6ba; }
 .spinner { width:19px; height:19px; border:2px solid #2b574c; border-top-color:var(--green); border-radius:50%; animation:spin .8s linear infinite; }
 @keyframes spin { to { transform:rotate(360deg); } }
-.led-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.led-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
 .led-card { padding:17px; }
 .led-card-title { padding-bottom:13px; border-bottom:1px solid var(--line); }
 .led-card-title > span { font:800 14px ui-monospace,monospace; letter-spacing:.11em; }
-.lamp-pair { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:15px; }
+.lamp-pair { display:grid; grid-template-columns:1fr; gap:9px; margin-top:15px; }
 .lamp-unit { padding:13px 8px 9px; display:grid; justify-items:center; gap:8px; border:1px solid #1d343b; border-radius:11px; background:#09171b; }
 .lamp-unit b { color:var(--muted); font:700 9px ui-monospace,monospace; }
 .lamp-unit button { width:100%; }
 .lamp { width:27px; height:27px; border:2px solid #273b40; border-radius:50%; background:#11191b; box-shadow:inset 0 2px 5px #000; transition:150ms; }
-.lamp.active.power,.lamp.active.link { border-color:#7affc5; background:var(--green); box-shadow:0 0 18px #5bf2adcc; }
+.lamp.active.power,.lamp.active.link,.lamp.active.fan { border-color:#7affc5; background:var(--green); box-shadow:0 0 18px #5bf2adcc; }
 .lamp.active.io { border-color:#a5efff; background:var(--cyan); box-shadow:0 0 18px #56d9f5cc; }
 .lamp.active.warn { border-color:#ffb2ac; background:var(--red); box-shadow:0 0 18px #ff6b65cc; }
+.lamp.active.temp { border-color:#ff8c86; background:#ff3d36; box-shadow:0 0 20px #ff3d36dd; }
 .hardware-note { margin:13px 2px 0; color:var(--muted); font-size:11px; }
 .check-summary { display:grid; grid-template-columns:repeat(3,1fr); margin-bottom:12px; overflow:hidden; }
 .check-summary div { padding:14px 17px; border-right:1px solid var(--line); }
