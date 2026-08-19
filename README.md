@@ -1,6 +1,13 @@
-# RelayLink Mark II
+<p align="center">
+  <img src="assets/relaydynamics-logo.png" alt="RelayDynamics" width="720">
+</p>
 
-**A compact Raspberry Pi rack controller with a native TFT interface, hardware controls, telemetry, alerts, and a local terminal.**
+<h1 align="center">RelayLink Mark II</h1>
+
+<p align="center">
+  <strong>A compact Raspberry Pi rack controller with a native TFT interface, hardware controls, telemetry, alerts, and a local terminal.</strong><br>
+  A RelayDynamics product.
+</p>
 
 RelayLink Mark II turns a Raspberry Pi 4 into a self-contained rack status panel. It drives a 128×160 SPI TFT without X11 or Wayland, mirrors the interface to HDMI when available, reads a rotary encoder, controls six status LEDs, and collects local and Prometheus-backed system data.
 
