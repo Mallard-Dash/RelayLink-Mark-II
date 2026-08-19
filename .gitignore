@@ -19,9 +19,6 @@ config.json
 id_rsa*
 id_ed25519*
 
-# Local photos and reference media
-Media/
-
 # Runtime data and logs
 *.db
 *.db-*
