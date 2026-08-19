@@ -105,6 +105,26 @@ class SoundSequenceTests(unittest.TestCase):
         self.assertEqual(len(output.frequencies()), played)
         self.assertFalse(controller.warning_active)
 
+    def test_muting_stops_active_audio_and_blocks_new_events(self) -> None:
+        output = FakeToneOutput()
+        controller = SoundController(output, duration_scale=0.1)
+        self.addCleanup(controller.close)
+        controller.sound_warning_start()
+        deadline = time.monotonic() + 0.5
+        while not output.frequencies() and time.monotonic() < deadline:
+            time.sleep(0.002)
+        controller.set_enabled(False)
+        self.assertTrue(controller.wait_idle(0.5))
+        played = len(output.frequencies())
+        self.assertFalse(controller.sound_usb_in())
+        time.sleep(0.03)
+        self.assertEqual(len(output.frequencies()), played)
+        self.assertFalse(controller.enabled)
+        controller.set_enabled(True)
+        self.assertTrue(controller.sound_usb_in())
+        self.assertTrue(controller.wait_idle(0.5))
+        self.assertTrue(controller.enabled)
+
     def test_reboot_replaces_pending_audio(self) -> None:
         output = FakeToneOutput()
         controller = SoundController(output, duration_scale=0.01)

@@ -223,6 +223,11 @@ class ControlAPI:
                     if terminal is not None else None
                 ),
                 "page_count": self.panel.total_pages(),
+                "theme": self.panel.theme_name,
+                "sound": {
+                    "enabled": self.panel.sound_enabled,
+                    "available": self.panel.sound.available,
+                },
                 "leds": self._led_snapshot(),
                 "hardware_test": {
                     "active": controller.test_active,
@@ -269,6 +274,7 @@ class ControlAPI:
             self._check("display_rotation", "Display rotation", int(self.panel.config.get("display_rotation", 0)) == 180, f"{self.panel.config.get('display_rotation', 0)} degrees"),
             self._check("encoder", "Rotary encoder", self.panel.encoder is not None, "CLK/DT/SW configured"),
             self._check("led_outputs", "Six LED outputs", all(item["configured"] == 1 for item in leds.values()), ", ".join(f"{role.upper()} {item['configured']}/1" for role, item in leds.items())),
+            self._check("piezo", "Piezo output", self.panel.sound.available, f"GPIO{self.panel.config.get('piezo_gpio', 19)}"),
             self._check("internet", "Internet connection", bool(status["network"]["internet"]["online"]), str(status["network"]["internet"].get("latency_ms") or "offline")),
             self._check("prometheus", "Rack telemetry", bool(status["network"]["prometheus"]["online"]), status["network"]["prometheus"]["error"] or "connected", True),
             self._check("temperature", "CPU temperature", temp is None or temp < threshold, "sensor unavailable" if temp is None else f"{temp:.1f} C", temp is None),

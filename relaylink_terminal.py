@@ -31,16 +31,33 @@ except ImportError:
     ecodes = None
 
 
-ANSI_COLORS = {
-    "black": "#101417",
-    "red": "#ff6b65",
-    "green": "#62e36f",
-    "brown": "#ffb347",
-    "blue": "#42bff5",
-    "magenta": "#d889ff",
-    "cyan": "#44f0e0",
-    "white": "#d9f4ee",
-    "default": "#d9f4ee",
+TERMINAL_THEMES = {
+    "relaylink": {
+        "black": "#000000",
+        "red": "#ff6b65",
+        "green": "#62e36f",
+        "brown": "#ffb347",
+        "blue": "#42bff5",
+        "magenta": "#d889ff",
+        "cyan": "#44f0e0",
+        "white": "#d9f4ee",
+        "foreground": "#d9f4ee",
+        "background": "#000000",
+        "cursor": "#44f0b7",
+    },
+    "gruvbox": {
+        "black": "#282828",
+        "red": "#fb4934",
+        "green": "#b8bb26",
+        "brown": "#fabd2f",
+        "blue": "#83a598",
+        "magenta": "#d3869b",
+        "cyan": "#8ec07c",
+        "white": "#ebdbb2",
+        "foreground": "#ebdbb2",
+        "background": "#000000",
+        "cursor": "#fabd2f",
+    },
 }
 
 
@@ -83,6 +100,9 @@ class PTYTerminal:
         if pyte is None:
             raise RuntimeError("python3-pyte is required for terminal mode")
         self.config = config
+        theme = str(config.get("theme", "relaylink")).lower()
+        self.colors = TERMINAL_THEMES.get(theme, TERMINAL_THEMES["relaylink"])
+        self.background = self.colors["background"]
         self.font = _font(config)
         probe = Image.new("RGB", (16, 16))
         box = ImageDraw.Draw(probe).textbbox((0, 0), "M", font=self.font)
@@ -202,13 +222,14 @@ class PTYTerminal:
         except OSError:
             self.exited = True
 
-    @staticmethod
-    def _color(value: Any, default: str) -> str:
+    def _color(self, value: Any, default: str) -> str:
         if not value:
             return default
         text = str(value).lower()
-        if text in ANSI_COLORS:
-            return ANSI_COLORS[text]
+        if text == "default":
+            return default
+        if text in self.colors:
+            return self.colors[text]
         if len(text) == 6:
             try:
                 int(text, 16)
@@ -218,7 +239,7 @@ class PTYTerminal:
         return default
 
     def render(self) -> Image.Image:
-        image = Image.new("RGB", (128, 160), "#050708")
+        image = Image.new("RGB", (128, 160), self.background)
         draw = ImageDraw.Draw(image)
         with self.lock:
             for row in range(self.rows):
@@ -226,13 +247,13 @@ class PTYTerminal:
                 for column in range(self.columns):
                     char = line[column]
                     data = char.data or " "
-                    foreground = self._color(char.fg, ANSI_COLORS["default"])
-                    background = self._color(char.bg, "#050708")
+                    foreground = self._color(char.fg, self.colors["foreground"])
+                    background = self._color(char.bg, self.background)
                     if getattr(char, "reverse", False):
                         foreground, background = background, foreground
                     x = self.margin + column * self.char_width
                     y = self.margin + row * self.line_height
-                    if background != "#050708":
+                    if background != self.background:
                         draw.rectangle(
                             (x, y, x + self.char_width - 1, y + self.line_height - 1),
                             fill=background,
@@ -244,7 +265,7 @@ class PTYTerminal:
                 y = self.margin + cursor.y * self.line_height
                 draw.rectangle(
                     (x, y + self.line_height - 2, x + self.char_width - 1, y + self.line_height - 1),
-                    fill="#d9f4ee",
+                    fill=self.colors["cursor"],
                 )
         return image
 

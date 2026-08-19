@@ -1,10 +1,10 @@
 import unittest
 
 try:
-    from relaylink_terminal import KeyboardInput, ecodes, pyte
+    from relaylink_terminal import KeyboardInput, PTYTerminal, TERMINAL_THEMES, ecodes, pyte
     RUNTIME_AVAILABLE = True
 except ModuleNotFoundError:
-    KeyboardInput = None
+    KeyboardInput = PTYTerminal = TERMINAL_THEMES = None
     ecodes = pyte = None
     RUNTIME_AVAILABLE = False
 
@@ -61,6 +61,31 @@ class TerminalKeyboardTests(unittest.TestCase):
         self.keyboard._event(Event(ecodes.KEY_L))
         self.assertEqual(self.hotkeys, 1)
         self.assertEqual(self.writes, [])
+
+
+    def test_terminal_default_background_is_black_and_text_is_visible(self) -> None:
+        terminal = PTYTerminal({"theme": "relaylink", "terminal_font_size": 9, "terminal_margin": 2})
+        terminal.stream.feed("relaylink")
+        terminal.screen.cursor.hidden = True
+        image = terminal.render()
+        colors = image.getcolors(maxcolors=128 * 160) or []
+        counts = {color: count for count, color in colors}
+        self.assertEqual(image.getpixel((127, 159)), (0, 0, 0))
+        self.assertGreater(counts.get((0, 0, 0), 0), 19_000)
+        self.assertGreater(max(sum(color) for color in counts if color != (0, 0, 0)), 600)
+        self.assertNotEqual(TERMINAL_THEMES["relaylink"]["foreground"], TERMINAL_THEMES["relaylink"]["background"])
+
+    def test_gruvbox_terminal_keeps_black_background(self) -> None:
+        terminal = PTYTerminal({"theme": "gruvbox", "terminal_font_size": 9, "terminal_margin": 2})
+        terminal.stream.feed("gruvbox")
+        terminal.screen.cursor.hidden = True
+        image = terminal.render()
+        colors = image.getcolors(maxcolors=128 * 160) or []
+        counts = {color: count for count, color in colors}
+        self.assertEqual(image.getpixel((127, 159)), (0, 0, 0))
+        self.assertGreater(counts.get((0, 0, 0), 0), 19_000)
+        self.assertGreater(max(sum(color) for color in counts if color != (0, 0, 0)), 600)
+        self.assertEqual(terminal.colors["cursor"], "#fabd2f")
 
 
 if __name__ == "__main__":

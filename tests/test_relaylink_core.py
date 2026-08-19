@@ -202,13 +202,14 @@ class DisplayAndInputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             config = json.loads(Path("config.example.json").read_text())
             config["warning_db"] = str(Path(directory) / "warnings.sqlite3")
+            config["settings_file"] = str(Path(directory) / "settings.json")
             config["encoder_debounce_seconds"] = 0.0
             panel = RackPanel(config, preview=True)
             self.addCleanup(panel.warnings.close)
             panel.page = 0
             panel._encoder_turn(-1)
-            self.assertEqual(panel.page, panel.LED_TEST_PAGE)
-            self.assertEqual(panel.LED_TEST_ITEMS[panel.led_test_selection], "TEMP")
+            self.assertEqual(panel.page, panel.SETTINGS_PAGE)
+            self.assertEqual(panel.SETTINGS_ITEMS[panel.settings_selection], "EXIT")
             panel._encoder_turn(1)
             self.assertEqual(panel.page, 0)
             panel.page = 4
@@ -216,6 +217,9 @@ class DisplayAndInputTests(unittest.TestCase):
             self.assertEqual(panel.page, panel.CONVERTER_PAGE)
             panel._encoder_turn(1)
             self.assertEqual(panel.page, panel.LED_TEST_PAGE)
+            panel.led_test_selection = len(panel.LED_TEST_ITEMS) - 1
+            panel._encoder_turn(1)
+            self.assertEqual(panel.page, panel.SETTINGS_PAGE)
 
 
 if __name__ == "__main__":

@@ -75,8 +75,15 @@ SOUND_SEQUENCES: dict[str, tuple[ToneStep, ...]] = {
 class SoundController:
     """Serialize piezo events on one worker without blocking the panel loop."""
 
-    def __init__(self, output: Any | None = None, *, duration_scale: float = 1.0) -> None:
+    def __init__(
+        self,
+        output: Any | None = None,
+        *,
+        duration_scale: float = 1.0,
+        enabled: bool = True,
+    ) -> None:
         self.output = output
+        self._enabled = bool(enabled)
         self.duration_scale = max(0.0, float(duration_scale))
         self.condition = threading.Condition(threading.RLock())
         self.output_lock = threading.Lock()
@@ -101,20 +108,36 @@ class SoundController:
             return self.output is not None and not self.failed and not self.closed
 
     @property
+    def enabled(self) -> bool:
+        with self.condition:
+            return self._enabled
+
+    def set_enabled(self, enabled: bool) -> None:
+        with self.condition:
+            self._enabled = bool(enabled)
+            if not self._enabled:
+                self.generation += 1
+                self.queue.clear()
+                self.warning_requested = False
+            self.condition.notify_all()
+        if not enabled:
+            self._silence()
+
+    @property
     def warning_active(self) -> bool:
         with self.condition:
             return self.warning_requested
 
     @classmethod
-    def for_gpio(cls, pin: int) -> "SoundController":
+    def for_gpio(cls, pin: int, *, enabled: bool = True) -> "SoundController":
         if TonalBuzzer is None:
             raise RuntimeError("gpiozero TonalBuzzer is unavailable")
         # Three octaves around A4 cover every RelayLink tone, including 1320 Hz.
-        return cls(TonalBuzzer(int(pin), octaves=3))
+        return cls(TonalBuzzer(int(pin), octaves=3), enabled=enabled)
 
     def _enqueue(self, name: str, *, replace: bool = False) -> bool:
         with self.condition:
-            if not self.available:
+            if not self.available or not self._enabled:
                 return False
             if replace:
                 self.generation += 1
@@ -133,7 +156,7 @@ class SoundController:
 
     def sound_warning_start(self) -> bool:
         with self.condition:
-            if not self.available:
+            if not self.available or not self._enabled:
                 return False
             self.warning_requested = True
             self.condition.notify_all()
@@ -157,15 +180,16 @@ class SoundController:
         return self._enqueue("reboot", replace=True)
 
     def _drive(self, frequency_hz: int | None) -> bool:
-        output = self.output
-        if output is None:
-            return False
         try:
-            with self.output_lock:
-                if frequency_hz is None:
-                    output.stop()
-                else:
-                    output.play(float(frequency_hz))
+            with self.condition:
+                output = self.output
+                if output is None or self.closed or self.failed or not self._enabled:
+                    return False
+                with self.output_lock:
+                    if frequency_hz is None:
+                        output.stop()
+                    else:
+                        output.play(float(frequency_hz))
             return True
         except Exception as exc:
             print(f"SOUND: Piezo output failed: {exc}", flush=True)
@@ -190,7 +214,7 @@ class SoundController:
         deadline = time.monotonic() + duration * self.duration_scale
         with self.condition:
             while True:
-                if self.closed or self.failed or generation != self.generation:
+                if self.closed or self.failed or not self._enabled or generation != self.generation:
                     return False
                 if repeating and (not self.warning_requested or self.queue):
                     return False
@@ -211,6 +235,7 @@ class SoundController:
                 cancelled = (
                     self.closed
                     or self.failed
+                    or not self._enabled
                     or generation != self.generation
                     or (repeating and (not self.warning_requested or self.queue))
                 )

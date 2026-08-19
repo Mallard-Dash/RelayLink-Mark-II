@@ -21,12 +21,13 @@ RelayLink Mark II turns a Raspberry Pi 4 into a self-contained rack status panel
 | Display | One 128×160 logical frame shared by the SPI TFT and an optional HDMI mirror |
 | Monitoring | Raspberry Pi health, storage, networking, rack nodes, warnings, fan status, and power state |
 | Hardware UI | Rotary navigation, six non-blocking status LEDs, a passive-piezo sound identity, and a lamp-test page |
-| Terminal | A real PTY-backed local shell with ANSI rendering and USB-keyboard input |
+| Terminal | A real PTY-backed local shell with a black background, ANSI rendering, and USB-keyboard input |
 | Converter | Signed 32-bit decimal input with binary and hexadecimal output |
 | Remote control | A localhost-only API and an optional browser controller connected through SSH |
+| Customization | Persistent sound enable/disable and RelayLink/Gruvbox theme selection on the TFT |
 | Reliability | Exclusive display locking, automatic service restart, warning persistence, and installer rollback |
 
-The on-device pages are `OVERVIEW`, `RASPBERRY PI`, `RACK NODES`, `NETWORK`, `WARNINGS`, `CONVERTER`, and `LED TEST`.
+The on-device pages are `OVERVIEW`, `RASPBERRY PI`, `RACK NODES`, `NETWORK`, `WARNINGS`, `CONVERTER`, `LED TEST`, and `SETTINGS`.
 
 ## How it fits together
 
@@ -142,6 +143,8 @@ sudo journalctl -u rackpanel -b --no-pager
 | Hold for 3 seconds | Acknowledge active warnings in RelayLink mode |
 | `Ctrl` + `Shift` + `L` | Open terminal mode from any RelayLink page |
 | Type on `CONVERTER` | Enter a decimal `i32`; use Enter to convert and Backspace to edit |
+| Rotate on `SETTINGS` | Select `SOUNDS`, `THEME`, or `EXIT` |
+| Short press on `SETTINGS` | Toggle all sounds, switch RelayLink/Gruvbox, or leave the menu |
 
 Negative converter values use 32-bit two's-complement output, matching Rust signed-integer binary and hexadecimal formatting.
 
@@ -159,7 +162,7 @@ All sounds are short, mechanical tone sequences played by a dedicated worker. Di
 
 Acknowledging warnings, either with a three-second encoder hold or the desktop controller, immediately silences the warning sound and clears the WARN indicator. The underlying active fault remains visible as acknowledged and can re-arm after the configured repeat interval.
 
-Frequencies and timings are centralized in `relaylink_sound.py`. Repeating two-tone patterns are reserved for warnings so future sounds remain consistent with the RelayLink acoustic language.
+Frequencies and timings are centralized in `relaylink_sound.py`. Repeating two-tone patterns are reserved for warnings so future sounds remain consistent with the RelayLink acoustic language. All sound events, including startup, warning, USB, and reboot, can be muted together from `SETTINGS` and restored without restarting the service.
 
 ## Configuration
 
@@ -173,6 +176,8 @@ sudo systemctl restart rackpanel.service
 Node states are `online`, `offline`, `maintenance`, `disabled`, or `monitor`. Only nodes explicitly expected to be online produce unreachable alerts.
 
 The configured TFT framebuffer must report 128×160 pixels at 16, 24, or 32 bits per pixel. HDMI and keyboard support are optional; the TFT remains the primary display.
+
+Settings changed on the TFT are saved atomically in `/var/lib/rackpanel/settings.json` with mode `0600`. These preferences override the `sound_enabled` and `theme` defaults from `config.json` and survive service restarts and upgrades. Gruvbox changes the panel and terminal color palette; the terminal canvas remains black in both themes for reliable contrast.
 
 ## Desktop controller
 
@@ -200,7 +205,7 @@ cat /sys/class/vtconsole/vtcon*/bind
 sudo fuser -v /dev/fb0
 ```
 
-If the service repeatedly restarts, begin with the journal. A wrong framebuffer path or geometry, a GPIO conflict, or another process holding the TFT are the most useful first checks. For piezo issues, look for `SOUND:` messages and confirm physical pin 35 maps to BCM19.
+If the service repeatedly restarts, begin with the journal. A wrong framebuffer path or geometry, a GPIO conflict, or another process holding the TFT are the most useful first checks. For piezo issues, look for `SOUND:` messages and confirm physical pin 35 maps to BCM19. Terminal text should render on a pure black background; changing theme affects its ANSI colors but not that background.
 
 ## Project structure
 
@@ -209,6 +214,7 @@ relaylink_panel.py          Main application, pages, monitoring, and input state
 relaylink_display.py        TFT ownership and optional HDMI mirroring
 relaylink_terminal.py       PTY shell and evdev keyboard input
 relaylink_sound.py          Non-blocking piezo sequences and playback worker
+relaylink_settings.py       Persistent sound and theme preferences
 relaylink_core.py           Warning model and LED controller
 relaylink_control_api.py    Authenticated localhost device API
 relaylink-control/          Optional browser-based desktop controller

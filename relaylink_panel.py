@@ -31,6 +31,7 @@ except Exception:
 from relaylink_display import DisplayController, FramebufferSink
 from relaylink_terminal import KeyboardInput, PTYTerminal
 from relaylink_sound import SoundController
+from relaylink_settings import SettingsStore, UserPreferences, normalize_theme
 
 from relaylink_core import (
     LED_ROLES,
@@ -63,6 +64,23 @@ class Palette:
     warning: str = "#ffb347"
     critical: str = "#ff5f5f"
     ok: str = "#62e36f"
+
+
+def palette_for(theme: str) -> Palette:
+    if normalize_theme(theme) == "gruvbox":
+        return Palette(
+            bg="#1d2021",
+            panel="#282828",
+            grid="#504945",
+            text="#ebdbb2",
+            dim="#928374",
+            accent="#b8bb26",
+            blue="#83a598",
+            warning="#fabd2f",
+            critical="#fb4934",
+            ok="#b8bb26",
+        )
+    return Palette()
 
 
 class PrometheusClient:
@@ -111,15 +129,29 @@ class RackPanel:
         "WARNINGS",
         "CONVERTER",
         "LED TEST",
+        "SETTINGS",
     ]
     LED_TEST_ITEMS = ["EXIT", "ALL", "PWR", "I/O", "LINK", "FAN", "WARN", "TEMP"]
     CONVERTER_PAGE = 5
     LED_TEST_PAGE = 6
+    SETTINGS_PAGE = 7
+    SETTINGS_ITEMS = ("SOUNDS", "THEME", "EXIT")
 
     def __init__(self, config: dict[str, Any], preview: bool = False) -> None:
         self.config = config
         self.preview = preview
-        self.palette = Palette()
+        self.settings_store = SettingsStore(
+            Path(str(config.get("settings_file", "/var/lib/rackpanel/settings.json")))
+        )
+        preferences = self.settings_store.load(
+            sound_enabled=bool(config.get("sound_enabled", True)),
+            theme=str(config.get("theme", "relaylink")),
+        )
+        self.sound_enabled = preferences.sound_enabled
+        self.theme_name = preferences.theme
+        self.config["sound_enabled"] = self.sound_enabled
+        self.config["theme"] = self.theme_name
+        self.palette = palette_for(self.theme_name)
         self.prom = PrometheusClient(
             str(config["prometheus_url"]),
             float(config.get("network_timeout_seconds", 2.5)),
@@ -139,6 +171,9 @@ class RackPanel:
         self.converter_result: dict[str, str] | None = None
         self.converter_error = ""
         self.led_test_selection = 1
+        self.settings_selection = 0
+        self.settings_status = ""
+        self.settings_status_until = 0.0
         self.long_hold = False
         self.last_encoder_event = 0.0
         self.remote: dict[str, dict[str, Any]] = {}
@@ -327,16 +362,17 @@ class RackPanel:
         self.led_controller = LEDController(outputs, self.config.get("blink_rates", {}))
 
     def _setup_sound(self) -> None:
-        if not bool(self.config.get("sound_enabled", True)):
-            print("SOUND: Disabled by configuration", flush=True)
-            return
         pin = self.config.get("piezo_gpio")
         if pin is None:
             print("SOUND: Piezo GPIO not configured", flush=True)
             return
         try:
-            self.sound = SoundController.for_gpio(int(pin))
-            print(f"SOUND: Piezo GPIO{pin} ready", flush=True)
+            self.sound = SoundController.for_gpio(
+                int(pin),
+                enabled=self.sound_enabled,
+            )
+            state = "enabled" if self.sound_enabled else "muted"
+            print(f"SOUND: Piezo GPIO{pin} ready ({state})", flush=True)
         except Exception as exc:
             print(f"SOUND: Piezo GPIO{pin} unavailable: {exc}", flush=True)
 
@@ -395,6 +431,30 @@ class RackPanel:
         self.encoder_button.when_held = self._encoder_held
         self.encoder_button.when_released = self._encoder_released
 
+    def _persist_user_settings(self) -> None:
+        preferences = UserPreferences(self.sound_enabled, self.theme_name)
+        try:
+            self.settings_store.save(preferences)
+            self.settings_status = "SAVED"
+        except OSError as exc:
+            self.settings_status = "SAVE ERROR"
+            print(f"SETTINGS: Could not save {self.settings_store.path}: {exc}", flush=True)
+        self.settings_status_until = time.monotonic() + 1.5
+
+    def _toggle_sound(self) -> None:
+        self.sound_enabled = not self.sound_enabled
+        self.config["sound_enabled"] = self.sound_enabled
+        self.sound.set_enabled(self.sound_enabled)
+        if self.sound_enabled and self.sound_ready:
+            self._sync_warning_sound()
+        self._persist_user_settings()
+
+    def _toggle_theme(self) -> None:
+        self.theme_name = "gruvbox" if self.theme_name == "relaylink" else "relaylink"
+        self.config["theme"] = self.theme_name
+        self.palette = palette_for(self.theme_name)
+        self._persist_user_settings()
+
     def _encoder_turn(self, direction: int) -> None:
         if self.terminal_mode:
             return
@@ -404,20 +464,38 @@ class RackPanel:
             if now - self.last_encoder_event < debounce:
                 return
             self.last_encoder_event = now
-            if self.page != self.LED_TEST_PAGE:
+            if self.page not in (self.LED_TEST_PAGE, self.SETTINGS_PAGE):
                 self.page = (self.page + direction) % len(self.PAGE_NAMES)
                 if self.page == self.LED_TEST_PAGE:
-                    self.led_test_selection = 1 if direction > 0 else len(self.LED_TEST_ITEMS) - 1
+                    self.led_test_selection = (
+                        1 if direction > 0 else len(self.LED_TEST_ITEMS) - 1
+                    )
+                elif self.page == self.SETTINGS_PAGE:
+                    self.settings_selection = (
+                        0 if direction > 0 else len(self.SETTINGS_ITEMS) - 1
+                    )
                 return
-            next_item = self.led_test_selection + direction
-            if next_item >= len(self.LED_TEST_ITEMS):
+            if self.page == self.LED_TEST_PAGE:
+                next_item = self.led_test_selection + direction
+                if next_item >= len(self.LED_TEST_ITEMS):
+                    self.page = self.SETTINGS_PAGE
+                    self.settings_selection = 0
+                elif next_item <= 0:
+                    self.page = self.CONVERTER_PAGE
+                    self.led_test_selection = 1
+                else:
+                    self.led_test_selection = next_item
+                return
+            next_item = self.settings_selection + direction
+            if next_item >= len(self.SETTINGS_ITEMS):
                 self.page = 0
-                self.led_test_selection = 1
-            elif next_item <= 0:
-                self.page = self.CONVERTER_PAGE
-                self.led_test_selection = 1
+                self.settings_selection = 0
+            elif next_item < 0:
+                self.page = self.LED_TEST_PAGE
+                self.led_test_selection = len(self.LED_TEST_ITEMS) - 1
+                self.settings_selection = 0
             else:
-                self.led_test_selection = next_item
+                self.settings_selection = next_item
 
     def acknowledge_warnings(self) -> None:
         self.warnings.acknowledge_all()
@@ -440,12 +518,25 @@ class RackPanel:
             self.long_hold = False
             return
         with self.page_lock:
-            if self.page != self.LED_TEST_PAGE:
+            page = self.page
+            if page == self.LED_TEST_PAGE:
+                selection = self.LED_TEST_ITEMS[self.led_test_selection]
+                if selection == "EXIT":
+                    self.page = 0
+                    return
+            elif page == self.SETTINGS_PAGE:
+                selection = self.SETTINGS_ITEMS[self.settings_selection]
+                if selection == "EXIT":
+                    self.page = 0
+                    return
+            else:
                 return
-            selection = self.LED_TEST_ITEMS[self.led_test_selection]
-            if selection == "EXIT":
-                self.page = 0
-                return
+        if page == self.SETTINGS_PAGE:
+            if selection == "SOUNDS":
+                self._toggle_sound()
+            elif selection == "THEME":
+                self._toggle_theme()
+            return
         role = {"PWR": "power", "I/O": "io"}.get(selection, selection.lower())
         self.led_controller.start_test(role)
 
@@ -1059,6 +1150,27 @@ class RackPanel:
             draw.text((22, 98), "PRESS TO TEST", font=self.fonts["bold"], fill=p.ok)
         draw.text((11, 128), "EDGE ROTATION EXITS", font=self.fonts["tiny"], fill=p.dim)
 
+    def render_settings(self, draw: ImageDraw.ImageDraw) -> None:
+        p = self.palette
+        self._header(draw, "SETTINGS")
+        values = (
+            "ON" if self.sound_enabled else "OFF",
+            "GRUVBOX" if self.theme_name == "gruvbox" else "RELAYLINK",
+            ">",
+        )
+        for index, (label, value) in enumerate(zip(self.SETTINGS_ITEMS, values)):
+            y = 29 + index * 32
+            selected = index == self.settings_selection
+            if selected:
+                draw.rectangle((5, y - 4, 122, y + 19), fill=p.panel, outline=p.accent)
+            draw.text((10, y), label, font=self.fonts["small"], fill=p.text if selected else p.dim)
+            box = draw.textbbox((0, 0), value, font=self.fonts["small"])
+            draw.text((117 - box[2], y), value, font=self.fonts["small"], fill=p.accent if selected else p.text)
+        status = self.settings_status if time.monotonic() < self.settings_status_until else "PRESS TO CHANGE"
+        color = p.critical if status == "SAVE ERROR" else p.ok if status == "SAVED" else p.dim
+        box = draw.textbbox((0, 0), status, font=self.fonts["tiny"])
+        draw.text(((WIDTH - box[2]) // 2, 128), status, font=self.fonts["tiny"], fill=color)
+
     def _render_overlay(self, draw: ImageDraw.ImageDraw) -> None:
         p = self.palette
         if time.monotonic() < self.ack_message_until:
@@ -1066,7 +1178,7 @@ class RackPanel:
             draw.text((7, 125), "WARNINGS ACKNOWLEDGED", font=self.fonts["small"], fill=p.ok)
             draw.text((15, 136), "MONITORING CONTINUES", font=self.fonts["tiny"], fill=p.dim)
             return
-        if self.page in (4, self.CONVERTER_PAGE):
+        if self.page in (4, self.CONVERTER_PAGE, self.SETTINGS_PAGE):
             return
         pending = self.warnings.active(include_acknowledged=False)
         if not pending:
@@ -1094,8 +1206,10 @@ class RackPanel:
             self.render_warnings(draw)
         elif page == self.CONVERTER_PAGE:
             self.render_converter(draw)
-        else:
+        elif page == self.LED_TEST_PAGE:
             self.render_led_test(draw)
+        else:
+            self.render_settings(draw)
         self._render_overlay(draw)
         self._footer(draw)
         return image

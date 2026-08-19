@@ -28,6 +28,8 @@ class MarkIIV2ConfigTests(unittest.TestCase):
         self.assertEqual(self.config["boot_hold_seconds"], 1.4)
         self.assertTrue(self.config["sound_enabled"])
         self.assertTrue(self.config["usb_sound_enabled"])
+        self.assertEqual(self.config["theme"], "relaylink")
+        self.assertEqual(self.config["settings_file"], "/var/lib/rackpanel/settings.json")
         self.assertGreater(self.config["encoder_debounce_seconds"], 0)
 
     def test_temperature_hysteresis_is_valid(self) -> None:
