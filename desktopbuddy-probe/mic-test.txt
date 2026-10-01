@@ -1,0 +1,40 @@
+  0.1s ets Jul 29 2019 12:21:46
+  0.1s rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+  0.1s configsip: 0, SPIWP:0xee
+  0.1s clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+  0.1s mode:DIO, clock div:1
+  0.1s load:0x3fff0030,len:4876
+  0.1s ho 0 tail 12 room 4
+  0.1s load:0x40078000,len:16560
+  0.1s load:0x40080400,len:3500
+  0.1s entry 0x400805b4
+  1.9s [AUDIO] I2S klar DIN=22 BCLK=14 LRC=32 rate=8000Hz
+  2.4s [MIC] dc=1685 ambient=1157 trigger=1851 release=1841 signal=ok
+  3.3s [SPEAKER] uppstartstrudilutt via MAX98357A noter=6
+  7.2s [WIFI] ansluten, IP=192.168.1.50 RSSI=-38 dBm
+  8.3s [MIC] level=1145 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+  8.8s [MIC] level=2190 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-35
+  9.1s [MIC] level=1376 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-35
+  9.9s [MIC] level=859 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-38
+ 10.6s [MIC] level=1289 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-37
+ 11.5s [MIC] level=1021 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-37
+ 12.5s [MIC] level=919 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-38
+ 13.4s [MIC] level=809 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-37
+ 14.3s [MIC] level=941 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 15.2s [MIC] level=907 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-37
+ 16.2s [MIC] level=1045 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-37
+ 17.1s [MIC] level=1030 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 18.0s [MIC] level=1006 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-38
+ 18.9s [MIC] level=891 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 19.8s [MIC] level=823 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 20.7s [MIC] level=1002 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-37
+ 21.6s [MIC] level=989 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 22.6s [MIC] level=1284 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 23.5s [MIC] level=1093 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 24.4s ����������������������������������������������������������������ease=1841 ambient=1157 armed=nej RSSI=-34
+ 25.3s [MIC] level=829 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 26.2s [MIC] level=945 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 27.1s [MIC] level=777 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 28.0s [MIC] level=973 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 28.9s [MIC] level=1016 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36
+ 29.8s [MIC] level=1381 trigger=1851 release=1841 ambient=1157 armed=nej RSSI=-36

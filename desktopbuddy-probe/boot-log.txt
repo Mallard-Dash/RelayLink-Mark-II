@@ -1,0 +1,359 @@
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSI=-32
+RSSIJul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29 2019 12:21:46
+
+rst:ets Jul 29ON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),boot:0x13 (S0x1 (POWERON_RESET),bconfigsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:1
+load:0x3fff0030,len:4876
+ho 0 tail 12 room 4
+load:0x40078000,len:16560
+load:0x40080400,len:3500
+entry 0x400805b4
+[AUDIO] I2S klar DIN=22 BCLK=14 LRC=32 rate=8000Hz
+[MIC] dc=1680 ambient=727 trigger=1163 release=1153 signal=ok
+[SPEAKER] uppstartstrudilutt via MAX98357A noter=6
+[WIFI] ansluten, IP=192.168.1.50 RSSI=-31 dBm
+[MIC] level=1007 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-31
+[MIC] level=2153 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-28
+[MIC] level=607 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-31
+[MIC] level=1308 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-31
+[MIC] level=699 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-31
+[MIC] level=1217 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-31
+[MIC] level=840 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-31
+[MIC] level=950 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-30
+[MIC] level=1270 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-30
+[MIC] level=987 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-30
+[MIC] level=836 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-29
+[MIC] level=1052 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-30
+[MIC] level=853 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-30
+[MIC] level=1069 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-30
+[MIC] level=817 trigger=1163 release=1153 ambient=727 armed=nej RSSI=-30
+
