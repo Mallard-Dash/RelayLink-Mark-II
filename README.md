@@ -5,11 +5,13 @@
 <h1 align="center">RelayLink Mark II</h1>
 
 <p align="center">
-  <strong>A compact Raspberry Pi rack controller with a native TFT interface, hardware controls, telemetry, alerts, and a local terminal.</strong><br>
+  <strong>A compact rack controller with ESP32 firmware and a preserved Raspberry Pi implementation.</strong><br>
   A RelayDynamics product.
 </p>
 
-RelayLink Mark II turns a Raspberry Pi 4 into a self-contained rack status panel. It drives a 128×160 SPI TFT without X11 or Wayland, mirrors the interface to HDMI when available, reads a rotary encoder, controls six status LEDs and a passive piezo, and collects local and Prometheus-backed system data.
+The new [ESP32 firmware and wiring guide](esp32/README.md) lives in `esp32/` and uses the ESP32 pinout for the TFT, encoder, six LEDs, and passive piezo. It includes optional Wi-Fi/Prometheus monitoring. It targets the GERUI 1.77/1.8-inch 128×160 ST7735 display on an ESP-32S NodeMCU board (USB-C/CH340C); see the guide for setup and feature differences.
+
+The **Raspberry Pi version remains intact** at the repository root. The rest of this README documents that version: RelayLink turns a Raspberry Pi 4 into a self-contained rack status panel. It drives a 128×160 SPI TFT without X11 or Wayland, mirrors the interface to HDMI when available, reads a rotary encoder, controls six status LEDs and a passive piezo, and collects local and Prometheus-backed system data.
 
 > [!IMPORTANT]
 > RelayLink takes exclusive ownership of the configured framebuffer and tty1. Read the [installation notes](#installation) before installing it on a Pi that also runs a desktop or local console.

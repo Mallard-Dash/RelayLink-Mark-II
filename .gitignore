@@ -36,3 +36,9 @@ backups/
 build/
 dist/
 node_modules/
+
+# ESP32 local credentials and PlatformIO build output
+esp32/.env
+esp32/include/relaylink_config.h
+esp32/.pio/
+relaylink-tft-diagnostic/.pio/
